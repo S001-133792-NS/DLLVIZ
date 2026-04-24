@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doubly Linked List Visualizer</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ----------  THEME TOKENS  ---------- */
+    :root {
+      --bg: #07090d;
+      --bg-grid: #0d1118;
+      --card: #11151c;
+      --card-2: #0a0d12;
+      --border: #2a3142;
+      --border-soft: #1c2230;
+      --muted: #6b7385;
+      --muted-2: #8b94a8;
+      --fg: #e6ebf5;
+      --primary: #38d9ff;        /* cyan / next */
+      --secondary: #c084fc;      /* purple / prev */
+      --accent: #4ade80;         /* green / active */
+      --destructive: #ef4444;
+      --warning: #fbbf24;
+      --radius: 4px;
+      --node-w: 220px;
+      --node-h: 96px;
+      --gap: 96px;
+      --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--fg);
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(56,217,255,.08), transparent 60%),
+                  radial-gradient(900px 500px at 90% 110%, rgba(192,132,252,.08), transparent 60%),
+                  var(--bg);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .grid-bg {
+      background-image:
+        linear-gradient(var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+      background-size: 40px 40px;
+      background-position: -1px -1px;
+    }
+
+    /* ----------  LAYOUT  ---------- */
+    .page { padding: 24px 32px; min-height: 100vh; }
+
+    header.top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary), var(--accent));
+      display: grid; place-items: center;
+      box-shadow: 0 0 24px rgba(56,217,255,.3);
+    }
+    .logo svg { width: 18px; height: 18px; fill: #07090d; }
+    .brand h1 {
+      font-size: 22px; font-weight: 800; line-height: 1.1;
+    }
+    .brand h1 .gradient {
+      background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .brand h1 .dim { color: var(--muted-2); font-weight: 600; }
+    .brand .tag {
+      font-size: 11px; color: var(--muted); font-family: var(--font-mono); margin-top: 2px;
+    }
+    .brand .credits { font-size: 11px; color: var(--muted); margin-top: 2px; opacity: .8; }
+
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 32px; padding: 0 12px;
+      font-family: var(--font-mono); font-size: 12px;
+      border: 1px solid var(--border); color: var(--muted-2);
+      background: rgba(255,255,255,.02);
+      text-transform: uppercase; letter-spacing: .04em;
+      cursor: default;
+    }
+    .pill button { all: unset; cursor: pointer; }
+    .pill .dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+    }
+    .pill.busy { color: var(--accent); border-color: var(--accent); }
+    .pill.busy .dot { background: var(--accent); animation: blink 1s infinite; }
+    .pill.toggle {
+      cursor: pointer; user-select: none;
+    }
+    .pill.toggle.on { color: var(--accent); border-color: var(--accent); background: rgba(74,222,128,.08); }
+    .pill.toggle:hover { filter: brightness(1.15); }
+    .spin { animation: spin 3s linear infinite; }
+
+    @keyframes blink { 50% { opacity: .35; } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ----------  CARDS  ---------- */
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,.025), rgba(255,255,255,.005)), var(--card);
+      border: 1px solid var(--border-soft);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .traffic { display: flex; align-items: center; gap: 6px; }
+    .traffic span { width: 8px; height: 8px; border-radius: 50%; }
+    .traffic .r { background: var(--destructive); }
+    .traffic .y { background: var(--warning); }
+    .traffic .g { background: var(--accent); }
+    .card-head .label {
+      margin-left: 8px;
+      font-size: 11px; font-family: var(--font-mono);
+      text-transform: uppercase; letter-spacing: .12em;
+      color: var(--muted);
+    }
+    .card-head .legend {
+      display: flex; align-items: center; gap: 14px;
+      font-family: var(--font-mono); font-size: 11px; color: var(--muted-2);
+    }
+    .card-head .legend .swatch { width: 14px; height: 2px; display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+    .stack { margin-top: 24px; display: flex; flex-direction: column; gap: 24px; }
+
+    /* ----------  CANVAS  ---------- */
+    .canvas-wrap { position: relative; }
+    .canvas-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-color: var(--border) transparent;
+    }
+    .canvas-scroll::-webkit-scrollbar { height: 10px; }
+    .canvas-scroll::-webkit-scrollbar-track { background: transparent; }
+    .canvas-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 0; }
+
+    .canvas-row {
+      min-height: 380px;
+      display: flex;
+      align-items: center;
+      padding: 80px 40px 70px;
+      width: max-content;
+      min-width: 100%;
+      gap: 0;
+    }
+    .fade-l, .fade-r {
+      pointer-events: none;
+      position: absolute; top: 0; bottom: 12px; width: 56px;
+      transition: opacity .2s;
+    }
+    .fade-l { left: 0; background: linear-gradient(90deg, var(--bg), transparent); }
+    .fade-r { right: 0; background: linear-gradient(270deg, var(--bg), transparent); }
+    .fade-l.hidden, .fade-r.hidden { opacity: 0; }
+
+    /* ----------  NULL CAP  ---------- */
+    .null-cap {
+      width: 80px;
+      display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+      flex-shrink: 0;
+    }
+    .null-cap .box {
+      padding: 8px 14px;
+      border: 1px dashed rgba(139,148,168,.4);
+      background: rgba(255,255,255,.02);
+      font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+      letter-spacing: .15em; color: var(--muted);
+    }
+    .null-cap .lbl {
+      font-size: 10px; font-family: var(--font-mono);
+      text-transform: uppercase; letter-spacing: .1em; color: var(--muted);
+    }
+
+    /* ----------  NULL EDGE (dashed link to NULL)  ---------- */
+    .null-edge {
+      flex-shrink: 0;
+      width: 60px; height: 2px;
+      border-top: 2px dashed rgba(139,148,168,.4);
+      margin: 0 4px;
+    }
+
+    /* ----------  NODE  ---------- */
+    :root {
+      --depth: 18px; /* cuboid thickness */
+    }
+
+    /* Outer wrapper: handles FLIP translateX slide */
+    .node-wrap {
+      display: inline-flex; align-items: center;
+      flex-shrink: 0;
+      /* perspective lives here so each node has its own vanishing point */
+      perspective: 900px;
+      perspective-origin: 50% 30%;
+      transition: transform .85s cubic-bezier(.2,.8,.2,1), opacity .45s ease;
+    }
+
+    /* Scene: the thing that actually rotates in 3D — holds the cuboid */
+    .node-scene {
+      position: relative;
+      width: var(--node-w); height: var(--node-h);
+      transform-style: preserve-3d;
+      transform: rotateX(16deg) rotateY(-10deg);
+      transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .4s;
+      filter: drop-shadow(0 18px 28px rgba(0,0,0,.65)) drop-shadow(0 4px 8px rgba(0,0,0,.4));
+      cursor: default;
+    }
+    .node-scene:hover {
+      transform: rotateX(4deg) rotateY(0deg);
+      filter: drop-shadow(0 28px 40px rgba(0,0,0,.75)) drop-shadow(0 6px 12px rgba(0,0,0,.5));
+    }
+
+    /* .node is now the 3D box — six faces */
+    .node {
+      position: absolute; inset: 0;
+      transform-style: preserve-3d;
+      /* dataset-id still on .node for DOM queries */
+    }
+
+    /* Glow states: applied to .node-scene */
+    .node-scene.glow-accent { filter: drop-shadow(0 0 18px rgba(74,222,128,.7)) drop-shadow(0 18px 28px rgba(0,0,0,.6)); }
+    .node-scene.glow-warn   { filter: drop-shadow(0 0 18px rgba(56,217,255,.7)) drop-shadow(0 18px 28px rgba(0,0,0,.6)); }
+    .node-scene.glow-danger { filter: drop-shadow(0 0 18px rgba(239,68,68,.8))  drop-shadow(0 18px 28px rgba(0,0,0,.6)); }
+
+    /* Enter / exit on .node-scene */
+    .node-scene.enter { animation: nodeEnter .9s cubic-bezier(.15,.85,.2,1) both; }
+    .node-scene.exit  { animation: nodeExit  .5s cubic-bezier(.4,0,1,1) forwards; pointer-events: none; }
+
+    @keyframes nodeEnter {
+      0%   { transform: rotateX(16deg) rotateY(-90deg) scale(.7); opacity: 0; }
+      55%  { transform: rotateX(16deg) rotateY(14deg)  scale(1.06); opacity: 1; }
+      80%  { transform: rotateX(16deg) rotateY(-5deg)  scale(.98); }
+      100% { transform: rotateX(16deg) rotateY(-10deg) scale(1); }
+    }
+    @keyframes nodeExit {
+      0%   { transform: rotateX(16deg) rotateY(-10deg) scale(1); opacity: 1; }
+      100% { transform: rotateX(16deg) rotateY(90deg)  scale(.5); opacity: 0; }
+    }
+
+    /* ---- SIX FACES ---- */
+    .face {
+      position: absolute;
+      width: var(--node-w);
+      height: var(--node-h);
+      backface-visibility: hidden;
+    }
+
+    /* FRONT face — the main display */
+    .face-front {
+      transform: translateZ(calc(var(--depth) / 2));
+      background: linear-gradient(160deg, #1d2640 0%, #11151c 50%, #080b12 100%);
+      border: 1px solid #3a4562;
+      display: grid; grid-template-columns: 44px 1fr 44px;
+      overflow: hidden;
+    }
+
+    /* BACK face */
+    .face-back {
+      transform: rotateY(180deg) translateZ(calc(var(--depth) / 2));
+      background: #0a0d14;
+      border: 1px solid #1e2535;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .face-back-inner {
+      font-family: var(--font-mono); font-size: 10px; letter-spacing: .2em;
+      text-transform: uppercase; color: rgba(56,217,255,.15);
+      transform: scaleX(-1);
+    }
+
+    /* TOP face */
+    .face-top {
+      height: var(--depth);
+      width: var(--node-w);
+      top: 0;
+      transform: rotateX(90deg) translateZ(calc(var(--depth) / 2));
+      transform-origin: top center;
+      background: linear-gradient(90deg, #1a2a4a, #2a3a60, #1a2a4a);
+      border: 1px solid rgba(56,217,255,.25);
+      border-bottom: none;
+    }
+
+    /* BOTTOM face */
+    .face-bottom {
+      height: var(--depth);
+      width: var(--node-w);
+      top: calc(var(--node-h) - var(--depth));
+      transform: rotateX(-90deg) translateZ(0);
+      transform-origin: bottom center;
+      background: linear-gradient(90deg, #050710, #0a0e1a, #050710);
+      border: 1px solid rgba(0,0,0,.6);
+    }
+
+    /* LEFT side */
+    .face-left {
+      width: var(--depth);
+      height: var(--node-h);
+      left: 0;
+      transform: rotateY(-90deg) translateZ(calc(var(--depth) / 2));
+      transform-origin: left center;
+      background: linear-gradient(180deg, #321a44, #1a0e28);
+      border: 1px solid rgba(192,132,252,.2);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .face-left-label {
+      font-family: var(--font-mono); font-size: 7px; letter-spacing: .15em;
+      text-transform: uppercase; color: rgba(192,132,252,.5);
+      writing-mode: vertical-rl; transform: rotate(180deg);
+    }
+
+    /* RIGHT side */
+    .face-right {
+      width: var(--depth);
+      height: var(--node-h);
+      left: calc(var(--node-w) - var(--depth));
+      transform: rotateY(90deg) translateZ(calc(var(--depth) / 2));
+      transform-origin: right center;
+      background: linear-gradient(180deg, #112637, #081520);
+      border: 1px solid rgba(56,217,255,.2);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .face-right-label {
+      font-family: var(--font-mono); font-size: 7px; letter-spacing: .15em;
+      text-transform: uppercase; color: rgba(56,217,255,.5);
+      writing-mode: vertical-rl;
+    }
+
+    .chamber {
+      position: relative;
+      display: grid; place-items: center;
+    }
+    .ch-prev { background: #321a44; border-right: 1px solid rgba(0,0,0,.45); }
+    .ch-data { background: #161c2a; }
+    .ch-next { background: #112637; border-left: 1px solid rgba(0,0,0,.45); }
+
+    .chamber svg { width: 20px; height: 20px; stroke-width: 2.5; fill: none; }
+    .ch-prev svg { stroke: var(--secondary); }
+    .ch-next svg { stroke: var(--primary); }
+
+    .chamber .lbl {
+      position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+      font-size: 8px; text-transform: uppercase; letter-spacing: .14em;
+      font-family: var(--font-mono); color: rgba(139,148,168,.7);
+      pointer-events: none;
+    }
+    .ch-prev .lbl { color: rgba(192,132,252,.7); }
+    .ch-next .lbl { color: rgba(56,217,255,.7); }
+
+    .ch-data { cursor: text; transition: background .2s; }
+    .ch-data:hover { background: #1a2031; }
+    .ch-data .val {
+      font-family: var(--font-mono); font-weight: 700; font-size: 24px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      text-align: center; padding: 0 8px;
+    }
+    .ch-data input {
+      all: unset; width: 100%; text-align: center;
+      font-family: var(--font-mono); font-weight: 700; font-size: 24px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary), var(--accent));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      caret-color: var(--accent);
+      border-bottom: 1px solid rgba(74,222,128,.6);
+    }
+    .ch-data .pencil {
+      position: absolute; top: 4px; right: 4px;
+      width: 12px; height: 12px; opacity: 0; transition: opacity .2s;
+      stroke: var(--muted);
+    }
+    .ch-data:hover .pencil { opacity: .8; }
+
+    /* Badges sit on node-scene (flat, above the 3D box) */
+    .badge {
+      position: absolute; top: -22px;
+      padding: 2px 8px;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase;
+      background: rgba(7,9,13,.85);
+      border: 1px solid var(--border);
+      color: var(--muted-2);
+      white-space: nowrap;
+      /* pull out of 3d context so they stay flat */
+      transform-style: flat;
+    }
+    .badge.idx { left: 12px; }
+    .badge.head { right: 12px; background: var(--primary); color: #07090d; border-color: transparent; }
+    .badge.tail { right: 12px; background: var(--secondary); color: #07090d; border-color: transparent; }
+
+    /* ----------  POINTER EDGE (between nodes)  ---------- */
+    .edge {
+      flex-shrink: 0;
+      position: relative;
+      width: var(--gap); height: 80px;
+      display: grid; place-items: center;
+    }
+    .edge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    .edge path { fill: none; stroke-width: 2; transition: stroke .3s, stroke-width .3s, filter .3s; }
+    .edge .fwd { stroke: rgba(56,217,255,.55); }
+    .edge .bwd { stroke: rgba(192,132,252,.55); }
+    .edge.hl-fwd .fwd { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 0 6px var(--accent)); }
+    .edge.hl-bwd .bwd { stroke: var(--accent); stroke-width: 3; filter: drop-shadow(0 0 6px var(--accent)); }
+
+    /* ----------  EMPTY STATE  ---------- */
+    .empty {
+      flex: 1; display: grid; place-items: center;
+      gap: 8px; color: var(--muted); font-family: var(--font-mono); font-size: 13px;
+      letter-spacing: .1em; text-transform: uppercase;
+    }
+    .empty .nullpair { font-size: 11px; opacity: .8; }
+
+    /* ----------  CONTROLS GRID  ---------- */
+    .grid3 {
+      display: grid; grid-template-columns: 360px 1fr 320px; gap: 24px;
+    }
+    @media (max-width: 1024px) {
+      .grid3 { grid-template-columns: 1fr; }
+    }
+
+    .field { display: flex; flex-direction: column; gap: 8px; }
+    .field label, .section-label {
+      font-size: 11px; font-family: var(--font-mono);
+      text-transform: uppercase; letter-spacing: .12em; color: var(--muted);
+    }
+    .input {
+      width: 100%;
+      height: 44px; padding: 0 14px;
+      background: rgba(7,9,13,.6);
+      border: 1px solid var(--border-soft);
+      color: var(--fg);
+      font-family: var(--font-mono); font-size: 16px;
+      outline: none; border-radius: 0;
+      transition: border-color .2s;
+    }
+    .input:focus { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+
+    .controls .panel { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .sep { height: 1px; background: var(--border-soft); }
+
+    button.btn {
+      all: unset; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 40px; padding: 0 14px;
+      font-family: var(--font-sans); font-size: 14px; font-weight: 600;
+      border: 1px solid transparent;
+      transition: filter .15s, background .15s, opacity .15s;
+      text-align: center;
+    }
+    button.btn:disabled { opacity: .45; cursor: not-allowed; }
+    button.btn:not(:disabled):hover { filter: brightness(1.12); }
+    button.btn svg { width: 16px; height: 16px; stroke-width: 2.2; }
+
+    .btn-primary { background: var(--primary); color: #07090d; }
+    .btn-secondary { background: var(--secondary); color: #07090d; }
+    .btn-outline { background: transparent; border-color: var(--border); color: var(--fg); }
+    .btn-danger { background: transparent; border-color: rgba(239,68,68,.45); color: #ffd2d2; }
+    .btn-danger:hover { background: rgba(239,68,68,.12); }
+    .btn-fwd { background: rgba(56,217,255,.18); color: var(--primary); border-color: rgba(56,217,255,.4); }
+    .btn-bwd { background: rgba(192,132,252,.18); color: var(--secondary); border-color: rgba(192,132,252,.4); }
+    .btn-ghost { background: transparent; color: var(--muted-2); height: 36px; }
+    .btn-ghost.danger { color: var(--destructive); }
+
+    .random-link {
+      all: unset; cursor: pointer;
+      font-size: 11px; font-family: var(--font-mono); color: var(--muted);
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .random-link:hover { color: var(--primary); }
+
+    /* ----------  LOG  ---------- */
+    .log-card { display: flex; flex-direction: column; }
+    .log-scroll { height: 260px; overflow-y: auto; scrollbar-color: var(--border) transparent; }
+    .log-scroll::-webkit-scrollbar { width: 8px; }
+    .log-scroll::-webkit-scrollbar-thumb { background: var(--border); }
+    .log-list { padding: 12px 20px; display: flex; flex-direction: column; gap: 6px; font-family: var(--font-mono); font-size: 13px; }
+    .log-list .item { color: rgba(139,148,168,.85); }
+    .log-list .item.first { color: var(--fg); }
+    .log-list .item .arrow { color: var(--primary); margin-right: 8px; }
+
+    .about p { font-size: 13px; color: var(--muted-2); line-height: 1.6; }
+    .about .strong-cyan { color: var(--primary); font-weight: 600; }
+    .about .strong-purple { color: var(--secondary); font-weight: 600; }
+    .about .note { font-size: 11px; color: var(--muted); margin-top: 14px; }
+
+    /* ----------  TOAST  ---------- */
+    .toast-stack {
+      position: fixed; bottom: 24px; right: 24px; z-index: 100;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .toast {
+      min-width: 280px; max-width: 380px;
+      padding: 12px 16px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--warning);
+      color: var(--fg);
+      font-size: 13px;
+      box-shadow: 0 12px 32px rgba(0,0,0,.5);
+      animation: toastIn .3s ease;
+    }
+    .toast.error { border-left-color: var(--destructive); }
+    .toast.success { border-left-color: var(--accent); }
+    .toast .title { font-weight: 700; margin-bottom: 2px; }
+    .toast .desc { color: var(--muted-2); font-size: 12px; }
+    .toast.leaving { animation: toastOut .25s ease forwards; }
+    @keyframes toastIn { from { transform: translateX(40px); opacity: 0; } }
+    @keyframes toastOut { to { transform: translateX(40px); opacity: 0; } }
+
+    /* ----------  ICONS (inline svg helpers)  ---------- */
+    .icon { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</head>
+<body class="grid-bg">
+
+  <div class="page">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"></polygon></svg>
+        </div>
+        <div>
+          <h1>
+            <span class="gradient">Doubly Linked List</span>
+            <span class="dim"> · Visualizer</span>
+          </h1>
+          <div class="tag">DSA Project · Semester 2 · CSE</div>
+          <div class="credits">Made by Neikunj Singh and Raunak Negi</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div id="autoToggle" class="pill toggle on" title="Toggle auto-rotate">
+          <svg class="icon spin" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+          <span id="autoLabel">auto-rotate on</span>
+        </div>
+        <div class="pill" id="sizePill">size: <strong id="sizeVal" style="color:var(--fg); margin-left:4px">0</strong></div>
+        <div id="busyPill" class="pill"><span class="dot"></span><span id="busyLabel">ready</span></div>
+      </div>
+    </header>
+
+    <div class="stack">
+      <!-- CANVAS -->
+      <section class="card">
+        <div class="card-head">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="traffic"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+            <span class="label">list canvas</span>
+            <span class="pill" style="height:24px; padding:0 8px; font-size:10px;"><span id="nodeCountTxt">0 nodes</span></span>
+          </div>
+          <div class="legend">
+            <span><span class="swatch" style="background:var(--primary)"></span>next</span>
+            <span><span class="swatch" style="background:var(--secondary)"></span>prev</span>
+            <span><span class="swatch" style="background:var(--accent)"></span>active</span>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <div id="canvasScroll" class="canvas-scroll">
+            <div id="canvasRow" class="canvas-row"></div>
+          </div>
+          <div id="fadeL" class="fade-l hidden"></div>
+          <div id="fadeR" class="fade-r hidden"></div>
+        </div>
+      </section>
+
+      <!-- BOTTOM ROW -->
+      <div class="grid3">
+        <!-- CONTROLS -->
+        <section class="card controls">
+          <div class="panel">
+            <div class="field">
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span class="section-label">data</span>
+                <button class="random-link" id="randomBtn" type="button">
+                  <svg class="icon" viewBox="0 0 24 24"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5L12 2z"/></svg>
+                  random
+                </button>
+              </div>
+              <input id="dataInput" class="input" placeholder="e.g. 42 or hello" maxlength="8" />
+            </div>
+
+            <div class="field">
+              <span class="section-label">index (for indexed ops)</span>
+              <input id="indexInput" class="input" placeholder="0" inputmode="numeric" />
+            </div>
+
+            <div class="sep"></div>
+
+            <div class="field">
+              <span class="section-label">insert</span>
+              <div class="row2">
+                <button class="btn btn-primary" id="insertHead">
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><line x1="18" y1="12" x2="6" y2="12"></line></svg>
+                  Head
+                </button>
+                <button class="btn btn-primary" id="insertTail">
+                  Tail
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"></polyline><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                </button>
+              </div>
+              <button class="btn btn-secondary" id="insertIdx" style="margin-top:8px;">
+                <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Insert at index
+              </button>
+            </div>
+
+            <div class="field">
+              <span class="section-label">delete</span>
+              <div class="row2">
+                <button class="btn btn-danger" id="deleteHead">
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><line x1="18" y1="12" x2="6" y2="12"></line></svg>
+                  Head
+                </button>
+                <button class="btn btn-danger" id="deleteTail">
+                  Tail
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"></polyline><line x1="6" y1="12" x2="18" y2="12"></line></svg>
+                </button>
+              </div>
+              <button class="btn btn-danger" id="deleteIdx" style="margin-top:8px;">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-2 14H7L5 6"/></svg>
+                Delete at index
+              </button>
+            </div>
+
+            <div class="field">
+              <span class="section-label">traverse</span>
+              <div class="row2">
+                <button class="btn btn-fwd" id="travFwd">
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"></polyline><polyline points="6 17 11 12 6 7"></polyline></svg>
+                  Forward
+                </button>
+                <button class="btn btn-bwd" id="travBwd">
+                  <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"></polyline><polyline points="18 17 13 12 18 7"></polyline></svg>
+                  Backward
+                </button>
+              </div>
+            </div>
+
+            <div class="sep"></div>
+
+            <div class="row2">
+              <button class="btn btn-ghost" id="resetBtn">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                Reset
+              </button>
+              <button class="btn btn-ghost danger" id="clearBtn">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-2 14H7L5 6"/></svg>
+                Clear
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- LOG -->
+        <section class="card log-card">
+          <div class="card-head">
+            <span class="label">CONSOLE</span>
+            <span class="pill" style="height:24px; padding:0 8px; font-size:10px;"><span id="logCount">0</span></span>
+          </div>
+          <div class="log-scroll" id="logScroll">
+            <div class="log-list" id="logList"></div>
+          </div>
+        </section>
+
+        <!-- ABOUT -->
+        <section class="card about" style="padding:20px;">
+          <div class="section-label" style="margin-bottom:12px;">about</div>
+          <p>
+            A doubly linked list keeps a <span class="strong-cyan">next</span> and a
+            <span class="strong-purple">prev</span> pointer in every node, so you can
+            walk it in either direction. Insertions and deletions only have to re-link the immediate
+            neighbours without shifting of data required.
+          </p>
+          <p class="note">
+            Visuals will be updated soon =D
+          </p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script>
+  /* =====================================================
+     Doubly Linked List Visualizer — vanilla JS, zero deps
+     ===================================================== */
+  (() => {
+    // ---------- STATE ----------
+    let list = [
+      { id: nid(), value: 'NODE' },
+      { id: nid(), value: 'LIST' },
+      { id: nid(), value: 'DATA' },
+      { id: nid(), value: 'HEAP' },
+      { id: nid(), value: 'CODE' },
+    ];
+    let busy = false;
+    let autoRotate = true;
+    let autoTimer = null;
+    let log = [
+      'Initialized list with 5 nodes.',
+      "Auto-rotation is ON. Click any node's data to edit.",
+    ];
+
+    function nid() { return 'n' + Math.random().toString(36).slice(2, 9); }
+
+    const RANDOM = ['CAT','DOG','SUN','FOX','MOON','SKY','RED','42','GO','HUB','7','PI','ZEN','OWL','TEA'];
+
+    // ---------- DOM ----------
+    const $  = (s) => document.querySelector(s);
+    const canvasRow = $('#canvasRow');
+    const canvasScroll = $('#canvasScroll');
+    const fadeL = $('#fadeL');
+    const fadeR = $('#fadeR');
+    const sizeVal = $('#sizeVal');
+    const nodeCountTxt = $('#nodeCountTxt');
+    const busyPill = $('#busyPill');
+    const busyLabel = $('#busyLabel');
+    const dataInput = $('#dataInput');
+    const indexInput = $('#indexInput');
+    const logList = $('#logList');
+    const logCount = $('#logCount');
+    const logScroll = $('#logScroll');
+    const autoToggle = $('#autoToggle');
+    const autoLabel = $('#autoLabel');
+
+    // ---------- TOASTS ----------
+    function toast({title, desc='', kind=''}) {
+      const stack = $('#toastStack');
+      const el = document.createElement('div');
+      el.className = 'toast ' + kind;
+      el.innerHTML =
+        '<div class="title">' + escapeHTML(title) + '</div>' +
+        (desc ? '<div class="desc">' + escapeHTML(desc) + '</div>' : '');
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('leaving');
+        setTimeout(() => el.remove(), 240);
+      }, 2400);
+    }
+    function escapeHTML(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ---------- LOG ----------
+    function addLog(line) {
+      log.unshift(line);
+      if (log.length > 60) log.pop();
+      renderLog();
+    }
+    function renderLog() {
+      logCount.textContent = log.length;
+      logList.innerHTML = log.map((l, i) =>
+        '<div class="item' + (i === 0 ? ' first' : '') + '"><span class="arrow">›</span>' + escapeHTML(l) + '</div>'
+      ).join('');
+      logScroll.scrollTop = 0;
+    }
+
+    // ---------- BUSY ----------
+    function setBusy(b) {
+      busy = b;
+      busyPill.classList.toggle('busy', b);
+      busyLabel.textContent = b ? 'animating' : 'ready';
+      // Disable buttons while animating
+      document.querySelectorAll('button.btn').forEach(btn => {
+        if (btn.classList.contains('btn-ghost')) btn.disabled = b;
+        else btn.disabled = b;
+      });
+    }
+    function ensureIdle() {
+      if (busy) { toast({title:'Hold up', desc:'An animation is in progress.'}); return false; }
+      return true;
+    }
+
+    // ---------- ICONS ----------
+    const ICON_LEFT  = '<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+    const ICON_RIGHT = '<svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+    const ICON_PENCIL= '<svg class="pencil" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+
+    // ---------- RENDERING ----------
+    function buildNodeEl(node, i, total) {
+      const el = document.createElement('div');
+      el.className = 'node-wrap';
+      el.dataset.id = node.id;
+
+      // node-scene: the rotating 3D object
+      const scene = document.createElement('div');
+      scene.className = 'node-scene';
+      scene.dataset.id = node.id; // glow/enter/exit target
+
+      // Badges live on the scene (flat, above the box)
+      if (i === 0) scene.innerHTML += `<div class="badge head">HEAD</div>`;
+      if (i === total - 1 && i !== 0) scene.innerHTML += `<div class="badge tail">TAIL</div>`;
+      scene.innerHTML += `<div class="badge idx">idx ${i}</div>`;
+
+      // The .node holds the 6 faces
+      const box = document.createElement('div');
+      box.className = 'node';
+      box.dataset.id = node.id;
+
+      box.innerHTML = `
+        <div class="face face-front">
+          <div class="chamber ch-prev">${ICON_LEFT}<div class="lbl">prev</div></div>
+          <div class="chamber ch-data" tabindex="0">
+            <div class="val">${escapeHTML(node.value)}</div>
+            ${ICON_PENCIL}
+            <div class="lbl">data</div>
+          </div>
+          <div class="chamber ch-next">${ICON_RIGHT}<div class="lbl">next</div></div>
+        </div>
+        <div class="face face-back">
+          <div class="face-back-inner">${escapeHTML(node.value)}</div>
+        </div>
+        <div class="face face-top"></div>
+        <div class="face face-bottom"></div>
+        <div class="face face-left"><span class="face-left-label">prev</span></div>
+        <div class="face face-right"><span class="face-right-label">next</span></div>
+      `;
+
+      // edit on click
+      const dataCell = box.querySelector('.ch-data');
+      dataCell.addEventListener('click', () => beginEdit(node.id, dataCell));
+
+      scene.appendChild(box);
+      el.appendChild(scene);
+      return el;
+    }
+
+    function buildPointerEdge() {
+      const e = document.createElement('div');
+      e.className = 'edge';
+      // two curved arrows: top forward (cyan), bottom backward (purple)
+      e.innerHTML = `
+        <svg viewBox="0 0 96 80" preserveAspectRatio="none">
+          <defs>
+            <marker id="ah-fwd" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <polygon points="0 0, 6 3, 0 6" fill="currentColor" style="color:var(--primary)"/>
+            </marker>
+            <marker id="ah-bwd" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+              <polygon points="0 0, 6 3, 0 6" fill="currentColor" style="color:var(--secondary)"/>
+            </marker>
+          </defs>
+          <path class="fwd" d="M2,28 C32,8 64,8 94,28" marker-end="url(#ah-fwd)"/>
+          <path class="bwd" d="M94,52 C64,72 32,72 2,52" marker-end="url(#ah-bwd)"/>
+        </svg>
+      `;
+      return e;
+    }
+
+    function buildNullCap(side) {
+      const c = document.createElement('div');
+      c.className = 'null-cap';
+      c.innerHTML = `<div class="box">NULL</div><div class="lbl">${side === 'left' ? 'head.prev' : 'tail.next'}</div>`;
+      return c;
+    }
+    function buildNullEdge() {
+      const e = document.createElement('div');
+      e.className = 'null-edge';
+      return e;
+    }
+
+    function renderEmpty() {
+      canvasRow.innerHTML = '';
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.innerHTML = '<div>list is empty</div><div class="nullpair">HEAD = NULL · TAIL = NULL</div>';
+      canvasRow.appendChild(e);
+    }
+
+    // FLIP-style render: capture old positions, replace, animate from old → new.
+    function render({ flip = true } = {}) {
+      sizeVal.textContent = list.length;
+      nodeCountTxt.textContent = list.length + (list.length === 1 ? ' node' : ' nodes');
+
+      // Capture old positions of existing wraps
+      const oldRects = new Map();
+      if (flip) {
+        canvasRow.querySelectorAll('.node-wrap').forEach(w => {
+          oldRects.set(w.dataset.id, w.getBoundingClientRect());
+        });
+      }
+
+      if (list.length === 0) {
+        renderEmpty();
+        updateFades();
+        return;
+      }
+
+      // Build new DOM
+      const frag = document.createDocumentFragment();
+      frag.appendChild(buildNullCap('left'));
+      frag.appendChild(buildNullEdge());
+
+      list.forEach((node, i) => {
+        const wrap = buildNodeEl(node, i, list.length);
+        frag.appendChild(wrap);
+        if (i < list.length - 1) frag.appendChild(buildPointerEdge());
+      });
+
+      frag.appendChild(buildNullEdge());
+      frag.appendChild(buildNullCap('right'));
+
+      canvasRow.innerHTML = '';
+      canvasRow.appendChild(frag);
+
+      // FLIP: animate moved nodes from old position
+      if (flip) {
+        canvasRow.querySelectorAll('.node-wrap').forEach(w => {
+          const id = w.dataset.id;
+          const oldR = oldRects.get(id);
+          if (!oldR) {
+            // Newly inserted node — play enter animation
+            w.querySelector('.node-scene')?.classList.add('enter');
+            return;
+          }
+          const newR = w.getBoundingClientRect();
+          const dx = oldR.left - newR.left;
+          if (Math.abs(dx) > 0.5) {
+            const dir = dx > 0 ? 1 : -1;
+            w.style.transition = 'none';
+            w.style.transform = `translateX(${dx}px) rotateY(${dir * 18}deg)`;
+            requestAnimationFrame(() => {
+              w.style.transition = 'transform .85s cubic-bezier(.2,.8,.2,1)';
+              w.style.transform = '';
+            });
+          }
+        });
+      } else {
+        // first paint — just play enter on all
+        canvasRow.querySelectorAll('.node-wrap .node-scene').forEach(n => n.classList.add('enter'));
+      }
+
+      updateFades();
+    }
+
+    function updateFades() {
+      const max = canvasScroll.scrollWidth - canvasScroll.clientWidth;
+      if (max <= 2) {
+        fadeL.classList.add('hidden');
+        fadeR.classList.add('hidden');
+        return;
+      }
+      const x = canvasScroll.scrollLeft;
+      fadeL.classList.toggle('hidden', x <= 2);
+      fadeR.classList.toggle('hidden', x >= max - 2);
+    }
+    canvasScroll.addEventListener('scroll', updateFades);
+    window.addEventListener('resize', updateFades);
+
+    // helper: get node DOM by id
+    function nodeDomById(id) { return canvasRow.querySelector('.node-scene[data-id="'+id+'"]'); }
+
+    function highlight(id, kind, ms = 600) {
+      const el = nodeDomById(id);
+      if (!el) return Promise.resolve();
+      const cls = kind === 'danger' ? 'glow-danger' : kind === 'warn' ? 'glow-warn' : 'glow-accent';
+      el.classList.add(cls);
+      return wait(ms).then(() => el.classList.remove(cls));
+    }
+    function highlightEdge(i, dir, ms = 500) {
+      const edges = canvasRow.querySelectorAll('.edge');
+      const e = edges[i];
+      if (!e) return Promise.resolve();
+      e.classList.add(dir === 'fwd' ? 'hl-fwd' : 'hl-bwd');
+      return wait(ms).then(() => e.classList.remove(dir === 'fwd' ? 'hl-fwd' : 'hl-bwd'));
+    }
+    function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    function scrollIntoNode(id) {
+      const w = canvasRow.querySelector('.node-wrap[data-id="'+id+'"]');
+      if (!w) return;
+      const r = w.getBoundingClientRect();
+      const cr = canvasScroll.getBoundingClientRect();
+      if (r.left < cr.left + 40 || r.right > cr.right - 40) {
+        w.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+
+    // ---------- EDIT IN PLACE ----------
+    function beginEdit(id, cell) {
+      if (cell.querySelector('input')) return;
+      const node = list.find(n => n.id === id);
+      if (!node) return;
+      const old = node.value;
+      cell.innerHTML = `<input maxlength="6" value="${escapeHTML(old)}"/><div class="lbl">data</div>`;
+      const inp = cell.querySelector('input');
+      inp.focus(); inp.select();
+
+      const commit = () => {
+        const v = inp.value.trim().slice(0, 6);
+        if (v && v !== old) {
+          node.value = v;
+          addLog(`Edited a node → "${v}".`);
+        }
+        // Re-render this cell only
+        cell.innerHTML = `<div class="val">${escapeHTML(node.value)}</div>${ICON_PENCIL}<div class="lbl">data</div>`;
+      };
+      const cancel = () => {
+        cell.innerHTML = `<div class="val">${escapeHTML(node.value)}</div>${ICON_PENCIL}<div class="lbl">data</div>`;
+      };
+      inp.addEventListener('blur', commit);
+      inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        else if (e.key === 'Escape') { inp.removeEventListener('blur', commit); cancel(); }
+      });
+    }
+
+    // ---------- OPS ----------
+    function getValue() {
+      const v = dataInput.value.trim().slice(0, 8);
+      if (!v) { toast({title:'Missing value', desc:'Enter data first.'}); return null; }
+      return v;
+    }
+    function getIndex({allowEnd = false} = {}) {
+      const raw = indexInput.value.trim();
+      if (raw === '') { toast({title:'Missing index'}); return null; }
+      const n = Number(raw);
+      const max = allowEnd ? list.length : list.length - 1;
+      if (!Number.isInteger(n) || n < 0 || n > max) {
+        toast({title:'Invalid index', desc:`Must be 0 .. ${max}.`, kind:'error'}); return null;
+      }
+      return n;
+    }
+
+    async function insertAtHead() {
+      if (!ensureIdle()) return;
+      const v = getValue(); if (!v) return;
+      setBusy(true);
+      const oldHeadId = list[0]?.id ?? null;
+      if (oldHeadId) {
+        addLog(`Updating old head → new node will become new HEAD.`);
+        await highlight(oldHeadId, 'warn', 350);
+      }
+      list = [{ id: nid(), value: v }, ...list];
+      render();
+      const newId = list[0].id;
+      scrollIntoNode(newId);
+      await wait(550);
+      addLog(`Inserted "${v}" at HEAD.`);
+      dataInput.value = '';
+      setBusy(false);
+    }
+
+    async function insertAtTail() {
+      if (!ensureIdle()) return;
+      const v = getValue(); if (!v) return;
+      setBusy(true);
+      const oldTailId = list[list.length - 1]?.id ?? null;
+      if (oldTailId) {
+        addLog(`Updating old tail.next → new node.`);
+        await highlight(oldTailId, 'warn', 350);
+      }
+      list = [...list, { id: nid(), value: v }];
+      render();
+      const newId = list[list.length - 1].id;
+      scrollIntoNode(newId);
+      await wait(550);
+      addLog(`Inserted "${v}" at TAIL.`);
+      dataInput.value = '';
+      setBusy(false);
+    }
+
+    async function insertAtIndex() {
+      if (!ensureIdle()) return;
+      const v = getValue(); if (!v) return;
+      const idx = getIndex({allowEnd: true}); if (idx === null) return;
+      setBusy(true);
+      if (idx === 0) return finish(insertAtHead);
+      if (idx === list.length) return finish(insertAtTail);
+      const left = list[idx - 1].id;
+      const right = list[idx].id;
+      addLog(`Inserting at index ${idx} — re-linking neighbours.`);
+      await Promise.all([highlight(left, 'warn', 350), highlight(right, 'warn', 350)]);
+      const newNode = { id: nid(), value: v };
+      list = [...list.slice(0, idx), newNode, ...list.slice(idx)];
+      render();
+      scrollIntoNode(newNode.id);
+      await wait(550);
+      addLog(`Inserted "${v}" at index ${idx}.`);
+      dataInput.value = '';
+      setBusy(false);
+      function finish(fn) {
+        setBusy(false);
+        return fn();
+      }
+    }
+
+    async function deleteHead() {
+      if (!ensureIdle()) return;
+      if (list.length === 0) return toast({title:'Empty list', desc:'Nothing to delete.', kind:'error'});
+      setBusy(true);
+      const id = list[0].id;
+      const v = list[0].value;
+      await highlight(id, 'danger', 400);
+      list = list.slice(1);
+      render();
+      await wait(450);
+      addLog(`Deleted HEAD ("${v}"). New head's prev → NULL.`);
+      setBusy(false);
+    }
+
+    async function deleteTail() {
+      if (!ensureIdle()) return;
+      if (list.length === 0) return toast({title:'Empty list', desc:'Nothing to delete.', kind:'error'});
+      setBusy(true);
+      const id = list[list.length - 1].id;
+      const v = list[list.length - 1].value;
+      await highlight(id, 'danger', 400);
+      list = list.slice(0, -1);
+      render();
+      await wait(450);
+      addLog(`Deleted TAIL ("${v}"). New tail.next → NULL.`);
+      setBusy(false);
+    }
+
+    async function deleteAtIndex() {
+      if (!ensureIdle()) return;
+      if (list.length === 0) return toast({title:'Empty list', desc:'Nothing to delete.', kind:'error'});
+      const idx = getIndex(); if (idx === null) return;
+      setBusy(true);
+      const target = list[idx];
+      await highlight(target.id, 'danger', 400);
+      list = [...list.slice(0, idx), ...list.slice(idx + 1)];
+      render();
+      await wait(450);
+      addLog(`Deleted node at index ${idx} ("${target.value}").`);
+      setBusy(false);
+    }
+
+    async function traverse(dir) {
+      if (!ensureIdle()) return;
+      if (list.length === 0) return toast({title:'Empty list', kind:'error'});
+      setBusy(true);
+      const order = dir === 'fwd' ? list : [...list].reverse();
+      addLog(`Traversing ${dir === 'fwd' ? 'HEAD → TAIL' : 'TAIL → HEAD'}.`);
+      for (let i = 0; i < order.length; i++) {
+        const n = order[i];
+        scrollIntoNode(n.id);
+        await highlight(n.id, 'accent', 320);
+        if (i < order.length - 1) {
+          const edgeIdx = dir === 'fwd' ? i : list.length - 2 - i;
+          await highlightEdge(edgeIdx, dir, 240);
+        }
+      }
+      addLog(`Traversal complete.`);
+      setBusy(false);
+    }
+
+    function reset() {
+      if (!ensureIdle()) return;
+      list = [
+        { id: nid(), value: 'NODE' },
+        { id: nid(), value: 'LIST' },
+        { id: nid(), value: 'DATA' },
+        { id: nid(), value: 'HEAP' },
+        { id: nid(), value: 'CODE' },
+      ];
+      render({flip:false});
+      addLog('Reset list to default 5 nodes.');
+    }
+    function clearAll() {
+      if (!ensureIdle()) return;
+      list = [];
+      render();
+      addLog('Cleared all nodes.');
+    }
+
+    function insertRandom() {
+      const v = RANDOM[Math.floor(Math.random() * RANDOM.length)];
+      dataInput.value = v;
+    }
+
+    // ---------- AUTO ROTATE ----------
+    function scheduleRotate() {
+      clearTimeout(autoTimer);
+      if (!autoRotate || busy || list.length < 2) return;
+      autoTimer = setTimeout(async () => {
+        if (!autoRotate || busy || list.length < 2) return;
+        list = [...list.slice(1), list[0]];
+        render();
+        scheduleRotate();
+      }, 4200);
+    }
+    function setAuto(on) {
+      autoRotate = on;
+      autoToggle.classList.toggle('on', on);
+      autoLabel.textContent = 'auto-rotate ' + (on ? 'on' : 'off');
+      autoToggle.querySelector('svg').classList.toggle('spin', on);
+      if (on) scheduleRotate(); else clearTimeout(autoTimer);
+    }
+    autoToggle.addEventListener('click', () => setAuto(!autoRotate));
+
+    // re-schedule rotation whenever list changes / busy clears
+    const _setBusy = setBusy;
+    setBusy = function(b) { _setBusy(b); if (!b) scheduleRotate(); };
+    const _render = render;
+    render = function(opts) { _render(opts); scheduleRotate(); };
+
+    // ---------- WIRE BUTTONS ----------
+    $('#insertHead').addEventListener('click', insertAtHead);
+    $('#insertTail').addEventListener('click', insertAtTail);
+    $('#insertIdx').addEventListener('click', insertAtIndex);
+    $('#deleteHead').addEventListener('click', deleteHead);
+    $('#deleteTail').addEventListener('click', deleteTail);
+    $('#deleteIdx').addEventListener('click', deleteAtIndex);
+    $('#travFwd').addEventListener('click', () => traverse('fwd'));
+    $('#travBwd').addEventListener('click', () => traverse('bwd'));
+    $('#resetBtn').addEventListener('click', reset);
+    $('#clearBtn').addEventListener('click', clearAll);
+    $('#randomBtn').addEventListener('click', insertRandom);
+
+    dataInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') insertAtTail();
+    });
+
+    // dynamic placeholder for index input
+    function syncIndexPlaceholder() {
+      indexInput.placeholder = list.length === 0 ? '0' : '0 .. ' + (list.length - 1);
+    }
+    const _render2 = render;
+    render = function(opts) { _render2(opts); syncIndexPlaceholder(); };
+
+    // ---------- BOOT ----------
+    render({flip: false});
+    renderLog();
+    setAuto(true);
+  })();
+  </script>
+</body>
+</html>
