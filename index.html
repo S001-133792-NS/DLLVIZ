@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Doubly Linked List Visualizer</title>
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:#07090d; --card:#0f1319; --border:#252d3d; --border-soft:#181f2e;
+      --muted:#5d6780; --muted-2:#8b94a8; --fg:#e2e8f4;
+      --cyan:#38d9ff; --purple:#c084fc; --green:#4ade80; --red:#ef4444; --yellow:#fbbf24;
+      --node-w:220px; --node-h:96px; --gap:88px; --depth:22px;
+      --font-sans:'Inter',system-ui,sans-serif;
+      --font-mono:'JetBrains Mono',monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%}
+
+    body{
+      font-family:var(--font-sans);color:var(--fg);
+      background:var(--bg);
+      min-height:100vh;overflow-x:hidden;
+    }
+
+    /* ── BACKGROUND ─────────────────────────────────────── */
+    #bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+    .page{padding:28px 36px;min-height:100vh;position:relative;z-index:1}
+
+    /* ── HEADER ──────────────────────────────────────────── */
+    header.top{
+      display:flex;align-items:flex-start;justify-content:space-between;
+      flex-wrap:wrap;gap:16px;padding-bottom:24px;
+      border-bottom:1px solid var(--border-soft);position:relative;
+    }
+    header.top::after{
+      content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,var(--cyan) 30%,var(--purple) 60%,var(--green) 85%,transparent);
+      background-size:300% 100%;
+      animation:headerBeam 5s linear infinite;
+    }
+    @keyframes headerBeam{0%{background-position:100% 0}100%{background-position:-100% 0}}
+
+    .brand{display:flex;align-items:center;gap:14px}
+    .logo{
+      width:46px;height:46px;flex-shrink:0;
+      background:linear-gradient(135deg,var(--cyan),var(--purple),var(--green));
+      display:grid;place-items:center;position:relative;
+      clip-path:polygon(12% 0%,88% 0%,100% 12%,100% 88%,88% 100%,12% 100%,0% 88%,0% 12%);
+      animation:logoPulse 4s ease-in-out infinite;
+    }
+    @keyframes logoPulse{
+      0%,100%{box-shadow:0 0 24px rgba(56,217,255,.5);filter:brightness(1)}
+      50%{box-shadow:0 0 48px rgba(192,132,252,.6);filter:brightness(1.15)}
+    }
+    .logo svg{width:20px;height:20px;fill:#07090d;stroke:none}
+    .brand h1{font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+    .h1-grad{
+      background:linear-gradient(90deg,var(--cyan),var(--purple),var(--green),var(--cyan));
+      background-size:300% 100%;
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+      animation:gradFlow 7s linear infinite;
+    }
+    @keyframes gradFlow{to{background-position:-300% 0}}
+    .h1-dim{color:var(--muted-2);font-weight:500}
+    .brand-sub{display:flex;align-items:center;gap:8px;margin-top:3px}
+    .brand-tag{font-size:11px;font-family:var(--font-mono);color:var(--muted)}
+    .brand-dot{width:3px;height:3px;border-radius:50%;background:var(--border)}
+    .brand-credits{font-size:11px;color:var(--muted);opacity:.75}
+
+    .header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .pill{
+      display:inline-flex;align-items:center;gap:6px;
+      height:30px;padding:0 11px;
+      font-family:var(--font-mono);font-size:11px;
+      border:1px solid var(--border);color:var(--muted-2);
+      background:rgba(255,255,255,.02);
+      text-transform:uppercase;letter-spacing:.05em;
+      cursor:default;transition:.25s;
+    }
+    .pill.toggle{cursor:pointer;user-select:none}
+    .pill.toggle.on{color:var(--green);border-color:var(--green);background:rgba(74,222,128,.07)}
+    .pill.toggle:hover{filter:brightness(1.2)}
+    .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);transition:.3s}
+    .pill.busy{color:var(--green);border-color:var(--green);background:rgba(74,222,128,.06)}
+    .pill.busy .dot{background:var(--green);animation:blink 1s infinite}
+    @keyframes blink{50%{opacity:.2}}
+    .spin{animation:spin 3s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ── CARDS ───────────────────────────────────────────── */
+    .card{
+      background:linear-gradient(170deg,rgba(255,255,255,.028),rgba(255,255,255,.004)),var(--card);
+      border:1px solid var(--border-soft);
+      overflow:hidden;position:relative;
+      transition:border-color .3s;
+    }
+    .card::before{
+      content:'';position:absolute;top:0;left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(56,217,255,.18),rgba(192,132,252,.18),transparent);
+      pointer-events:none;
+    }
+    .card-head{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:10px 18px;border-bottom:1px solid var(--border-soft);
+      background:rgba(0,0,0,.18);
+    }
+    .traffic{display:flex;align-items:center;gap:5px}
+    .traffic span{width:9px;height:9px;border-radius:50%}
+    .tr{background:var(--red);box-shadow:0 0 5px rgba(239,68,68,.4)}
+    .ty{background:var(--yellow);box-shadow:0 0 5px rgba(251,191,36,.4)}
+    .tg{background:var(--green);box-shadow:0 0 5px rgba(74,222,128,.4)}
+    .card-head .lbl{
+      margin-left:8px;font-size:10px;font-family:var(--font-mono);
+      text-transform:uppercase;letter-spacing:.12em;color:var(--muted)
+    }
+    .card-head .legend{
+      display:flex;align-items:center;gap:12px;
+      font-family:var(--font-mono);font-size:10px;color:var(--muted-2)
+    }
+    .swatch{
+      display:inline-block;width:18px;height:2px;
+      border-radius:2px;margin-right:5px;vertical-align:middle
+    }
+
+    .stack{margin-top:24px;display:flex;flex-direction:column;gap:22px}
+
+    /* ── CANVAS ──────────────────────────────────────────── */
+    .canvas-wrap{position:relative}
+    .canvas-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-color:rgba(56,217,255,.25) transparent}
+    .canvas-scroll::-webkit-scrollbar{height:5px}
+    .canvas-scroll::-webkit-scrollbar-thumb{background:rgba(56,217,255,.3);border-radius:3px}
+
+    /* stat bar */
+    .stat-bar{height:2px;background:var(--border-soft)}
+    .stat-bar-fill{
+      height:100%;width:0;
+      background:linear-gradient(90deg,var(--cyan),var(--purple),var(--green));
+      transition:width .6s cubic-bezier(.2,.8,.2,1);
+    }
+
+    .canvas-row{
+      min-height:360px;display:flex;align-items:center;
+      padding:76px 44px 64px;
+      width:max-content;min-width:100%;gap:0;position:relative;
+    }
+
+    /* Reflection line */
+    .canvas-row::after{
+      content:'';
+      position:absolute;bottom:38px;left:44px;right:44px;height:1px;
+      background:linear-gradient(90deg,
+        transparent,rgba(56,217,255,.12) 20%,
+        rgba(192,132,252,.12) 50%,rgba(74,222,128,.08) 80%,transparent);
+      filter:blur(2px);pointer-events:none;
+    }
+
+    .fade-l,.fade-r{
+      pointer-events:none;position:absolute;top:0;bottom:5px;width:72px;
+      transition:opacity .3s;z-index:4;
+    }
+    .fade-l{left:0;background:linear-gradient(90deg,var(--card) 20%,transparent)}
+    .fade-r{right:0;background:linear-gradient(270deg,var(--card) 20%,transparent)}
+    .fade-l.hidden,.fade-r.hidden{opacity:0}
+
+    /* ── NULL CAPS ───────────────────────────────────────── */
+    .null-cap{
+      width:72px;flex-shrink:0;display:inline-flex;flex-direction:column;
+      align-items:center;gap:5px;opacity:.6;transition:opacity .3s;
+    }
+    .null-cap:hover{opacity:1}
+    .null-cap .box{
+      padding:7px 10px;border:1px dashed rgba(139,148,168,.3);
+      background:rgba(255,255,255,.015);
+      font-family:var(--font-mono);font-size:11px;font-weight:700;
+      letter-spacing:.14em;color:var(--muted);position:relative;overflow:hidden;
+    }
+    .null-cap .box::after{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(90deg,transparent,rgba(56,217,255,.08),transparent);
+      transform:translateX(-100%);animation:nullShimmer 3.5s ease-in-out infinite;
+    }
+    @keyframes nullShimmer{50%{transform:translateX(100%)}}
+    .null-cap .cap-lbl{font-size:9px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+
+    /* ── NULL EDGE ───────────────────────────────────────── */
+    .null-edge{flex-shrink:0;width:52px;height:2px;margin:0 2px;position:relative;
+      background:linear-gradient(90deg,rgba(56,217,255,.15),rgba(56,217,255,.04))}
+
+    /* ── NODE SYSTEM ─────────────────────────────────────── */
+    /*
+      Architecture:
+        .node-wrap   – FLIP translate target (translateX), has perspective
+        .node-scene  – 3D rotation hub (rotateX/Y), uses inline style set by JS loop
+        .node-box    – the actual CSS 3D cuboid (6 faces), transform-style:preserve-3d
+    */
+    .node-wrap{
+      display:inline-flex;align-items:center;flex-shrink:0;
+      perspective:1100px;perspective-origin:50% 38%;
+    }
+
+    /* Scene drives the tilt — JS writes rotateX/Y here via inline style */
+    .node-scene{
+      position:relative;
+      width:var(--node-w);height:var(--node-h);
+      transform-style:preserve-3d;
+      /* default resting tilt — JS overrides this */
+      transform:rotateX(18deg) rotateY(-12deg);
+      will-change:transform;
+    }
+
+    /* Box is the real cuboid */
+    .node-box{
+      position:absolute;inset:0;
+      transform-style:preserve-3d;
+    }
+
+    /* ---- 6 FACES ---- */
+    .face{
+      position:absolute;
+      width:var(--node-w);height:var(--node-h);
+      backface-visibility:hidden;
+    }
+
+    /* FRONT */
+    .face-front{
+      transform:translateZ(calc(var(--depth)/2));
+      background:linear-gradient(145deg,#1c2540 0%,#0f1520 55%,#080c14 100%);
+      border:1px solid rgba(56,217,255,.22);
+      display:grid;grid-template-columns:58px 1fr 58px;overflow:hidden;
+    }
+    .face-front::before{/* top edge highlight */
+      content:'';position:absolute;top:0;left:0;right:0;height:1px;z-index:1;
+      background:linear-gradient(90deg,rgba(192,132,252,.5),rgba(56,217,255,.5),rgba(74,222,128,.25));
+      pointer-events:none;
+    }
+    .face-front::after{/* animated inner glow sweep */
+      content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+      background:linear-gradient(105deg,transparent 30%,rgba(56,217,255,.04) 50%,transparent 70%);
+      background-size:200% 100%;
+      animation:frontSweep 6s ease-in-out infinite;
+    }
+    @keyframes frontSweep{0%,100%{background-position:200% 0}50%{background-position:-100% 0}}
+
+    /* BACK */
+    .face-back{
+      transform:rotateY(180deg) translateZ(calc(var(--depth)/2));
+      background:linear-gradient(145deg,#0b0f18,#060910);
+      border:1px solid rgba(192,132,252,.1);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .face-back-inner{
+      font-family:var(--font-mono);font-size:9px;letter-spacing:.25em;
+      text-transform:uppercase;color:rgba(56,217,255,.1);transform:scaleX(-1);
+    }
+
+    /* TOP */
+    .face-top{
+      height:var(--depth);width:var(--node-w);top:0;
+      transform:rotateX(90deg) translateZ(calc(var(--depth)/2));
+      transform-origin:top center;
+      background:linear-gradient(90deg,#0f1e38,#1a2f55,#0f1e38);
+      border:1px solid rgba(56,217,255,.35);border-bottom:none;
+      overflow:hidden;
+    }
+    .face-top::after{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(90deg,transparent,rgba(56,217,255,.3),transparent);
+      background-size:200% 100%;animation:topShimmer 3.5s ease-in-out infinite;
+    }
+    @keyframes topShimmer{0%,100%{background-position:200% 0}50%{background-position:-200% 0}}
+
+    /* BOTTOM */
+    .face-bottom{
+      height:var(--depth);width:var(--node-w);
+      top:calc(var(--node-h) - var(--depth));
+      transform:rotateX(-90deg) translateZ(0);
+      transform-origin:bottom center;
+      background:linear-gradient(90deg,#020306,#050810,#020306);
+      border:1px solid rgba(0,0,0,.8);
+    }
+
+    /* LEFT */
+    .face-left{
+      width:var(--depth);height:var(--node-h);left:0;
+      transform:rotateY(-90deg) translateZ(calc(var(--depth)/2));
+      transform-origin:left center;
+      background:linear-gradient(180deg,#34195a,#180a2e);
+      border:1px solid rgba(192,132,252,.3);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .face-left-lbl{
+      font-family:var(--font-mono);font-size:6px;letter-spacing:.18em;
+      text-transform:uppercase;color:rgba(192,132,252,.55);
+      writing-mode:vertical-rl;transform:rotate(180deg);
+    }
+
+    /* RIGHT */
+    .face-right{
+      width:var(--depth);height:var(--node-h);
+      left:calc(var(--node-w) - var(--depth));
+      transform:rotateY(90deg) translateZ(calc(var(--depth)/2));
+      transform-origin:right center;
+      background:linear-gradient(180deg,#0e2840,#051220);
+      border:1px solid rgba(56,217,255,.3);
+      display:flex;align-items:center;justify-content:center;
+    }
+    .face-right-lbl{
+      font-family:var(--font-mono);font-size:6px;letter-spacing:.18em;
+      text-transform:uppercase;color:rgba(56,217,255,.55);
+      writing-mode:vertical-rl;
+    }
+
+    /* ── CHAMBERS ────────────────────────────────────────── */
+    .chamber{position:relative;display:grid;place-items:center;z-index:1}
+    .ch-prev{background:linear-gradient(180deg,#4a1f70,#28103e);border-right:1px solid rgba(0,0,0,.5)}
+    .ch-data{background:linear-gradient(180deg,#151d2e,#0c1220);cursor:text;transition:background .2s}
+    .ch-data:hover{background:linear-gradient(180deg,#1c2840,#101a2c)}
+    .ch-next{background:linear-gradient(180deg,#0e3050,#071c30);border-left:1px solid rgba(0,0,0,.5)}
+
+    .chamber svg.arrow-icon{width:22px;height:22px;stroke-width:3;fill:none}
+    .ch-prev svg.arrow-icon{stroke:var(--purple);filter:drop-shadow(0 0 7px rgba(192,132,252,.8))}
+    .ch-next svg.arrow-icon{stroke:var(--cyan);filter:drop-shadow(0 0 7px rgba(56,217,255,.8))}
+
+    .chamber .lbl{
+      position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+      font-size:10px;text-transform:uppercase;letter-spacing:.13em;
+      font-family:var(--font-mono);pointer-events:none;white-space:nowrap;
+      font-weight:700;
+    }
+    .ch-prev .lbl{color:rgba(192,132,252,.85)}
+    .ch-next .lbl{color:rgba(56,217,255,.85)}
+    .ch-data .lbl{color:rgba(139,148,168,.55)}
+
+    /* NULL chip inside prev/next chamber of head/tail */
+    .null-chip{
+      display:flex;flex-direction:column;align-items:center;gap:3px;
+      padding:4px 0;
+    }
+    .null-chip .null-val{
+      font-family:var(--font-mono);font-size:9px;font-weight:700;
+      letter-spacing:.1em;padding:2px 5px;
+      border:1px dashed currentColor;
+      border-radius:2px;
+    }
+    .ch-prev .null-chip .null-val{color:rgba(192,132,252,.7)}
+    .ch-next .null-chip .null-val{color:rgba(56,217,255,.7)}
+
+    .val{
+      font-family:var(--font-mono);font-weight:700;font-size:22px;
+      background:linear-gradient(100deg,var(--cyan),var(--purple),var(--green));
+      background-size:200% 100%;
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+      animation:gradFlow 7s linear infinite;
+      max-width:100%;overflow:hidden;text-overflow:ellipsis;
+      white-space:nowrap;text-align:center;padding:0 6px;
+    }
+    .ch-data input{
+      all:unset;width:100%;text-align:center;
+      font-family:var(--font-mono);font-weight:700;font-size:22px;
+      background:linear-gradient(100deg,var(--cyan),var(--purple),var(--green));
+      -webkit-background-clip:text;background-clip:text;color:transparent;
+      caret-color:var(--green);
+      border-bottom:1px solid rgba(74,222,128,.5);
+    }
+    .pencil{
+      position:absolute;top:4px;right:4px;
+      width:11px;height:11px;opacity:0;transition:opacity .2s;
+      stroke:var(--muted);fill:none;stroke-width:2;
+    }
+    .ch-data:hover .pencil{opacity:.7}
+
+    /* ── GLOW ON SCENE ───────────────────────────────────── */
+    .node-scene.glow-accent{filter:drop-shadow(0 0 20px rgba(74,222,128,.85)) drop-shadow(0 16px 28px rgba(0,0,0,.6))}
+    .node-scene.glow-warn  {filter:drop-shadow(0 0 20px rgba(56,217,255,.85)) drop-shadow(0 16px 28px rgba(0,0,0,.6))}
+    .node-scene.glow-danger{filter:drop-shadow(0 0 20px rgba(239,68,68,.95))  drop-shadow(0 16px 28px rgba(0,0,0,.6))}
+
+    /* ── NODE ENTER / EXIT ───────────────────────────────── */
+    /* We animate .node-box (the actual cuboid geometry) so it doesn't fight the
+       scene's JS-driven tilt which lives one level up on .node-scene */
+    .node-box.entering{animation:boxEnter .85s cubic-bezier(.15,.85,.2,1) both}
+    .node-box.exiting {animation:boxExit  .45s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+
+    @keyframes boxEnter{
+      0%  {transform:rotateY(-100deg) scale(.6);opacity:0}
+      55% {transform:rotateY(12deg)   scale(1.05);opacity:1}
+      80% {transform:rotateY(-4deg)   scale(.98)}
+      100%{transform:rotateY(0deg)    scale(1)}
+    }
+    @keyframes boxExit{
+      0%  {transform:rotateY(0deg) scale(1);opacity:1}
+      100%{transform:rotateY(100deg) scale(.5);opacity:0}
+    }
+
+    /* ── BADGES ──────────────────────────────────────────── */
+    .badge{
+      position:absolute;top:-24px;
+      padding:2px 8px;font-family:var(--font-mono);font-size:9px;font-weight:700;
+      letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;
+      /* flat — not inside preserve-3d context */
+    }
+    .badge.idx{left:10px;background:rgba(7,9,13,.88);border:1px solid var(--border);color:var(--muted-2)}
+    .badge.head{
+      right:10px;background:var(--cyan);color:#07090d;border:none;
+      box-shadow:0 0 14px rgba(56,217,255,.55);
+    }
+    .badge.tail{
+      right:10px;background:var(--purple);color:#07090d;border:none;
+      box-shadow:0 0 14px rgba(192,132,252,.55);
+    }
+
+    /* ── EDGES ───────────────────────────────────────────── */
+    .edge{
+      flex-shrink:0;position:relative;
+      width:var(--gap);height:80px;display:grid;place-items:center;
+    }
+    .edge svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+    .edge path{fill:none;stroke-width:1.8;transition:.3s}
+    .edge .fwd{stroke:rgba(56,217,255,.4)}
+    .edge .bwd{stroke:rgba(192,132,252,.4)}
+    .edge.hl-fwd .fwd{stroke:var(--green);stroke-width:3;filter:drop-shadow(0 0 8px var(--green))}
+    .edge.hl-bwd .bwd{stroke:var(--green);stroke-width:3;filter:drop-shadow(0 0 8px var(--green))}
+
+    /* Traveling dots */
+    .epulse{position:absolute;width:5px;height:5px;border-radius:50%;pointer-events:none}
+    .epulse.fp{background:var(--cyan);box-shadow:0 0 7px var(--cyan);top:24px;animation:travelF 2.8s linear infinite}
+    .epulse.bp{background:var(--purple);box-shadow:0 0 7px var(--purple);top:50px;animation:travelB 2.8s linear infinite}
+    @keyframes travelF{from{left:0;opacity:0}10%{opacity:1}90%{opacity:1}to{left:100%;opacity:0}}
+    @keyframes travelB{from{left:100%;opacity:0}10%{opacity:1}90%{opacity:1}to{left:0;opacity:0}}
+
+    /* ── EMPTY ───────────────────────────────────────────── */
+    .empty{
+      flex:1;display:grid;place-items:center;gap:10px;
+      color:var(--muted);font-family:var(--font-mono);font-size:12px;
+      letter-spacing:.1em;text-transform:uppercase;
+    }
+    .empty-ring{
+      width:48px;height:48px;border:1.5px dashed rgba(139,148,168,.2);
+      border-radius:50%;display:grid;place-items:center;margin:0 auto;
+      animation:emptyRing 2.5s ease-in-out infinite;
+    }
+    @keyframes emptyRing{
+      0%,100%{border-color:rgba(139,148,168,.15);transform:scale(1)}
+      50%{border-color:rgba(56,217,255,.3);transform:scale(1.08)}
+    }
+    .empty .nullpair{font-size:10px;opacity:.6}
+
+    /* ── CONTROLS ────────────────────────────────────────── */
+    .grid3{display:grid;grid-template-columns:350px 1fr 310px;gap:20px}
+    @media(max-width:1100px){.grid3{grid-template-columns:1fr}}
+
+    .field{display:flex;flex-direction:column;gap:7px}
+    .sec-lbl{font-size:10px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+
+    .inp{
+      width:100%;height:42px;padding:0 13px;
+      background:rgba(7,9,13,.65);border:1px solid var(--border-soft);
+      color:var(--fg);font-family:var(--font-mono);font-size:15px;
+      outline:none;transition:.25s;
+    }
+    .inp:focus{border-color:var(--cyan);box-shadow:0 0 0 1px rgba(56,217,255,.25),0 0 14px rgba(56,217,255,.08)}
+    .inp:hover:not(:focus){border-color:rgba(56,217,255,.18)}
+
+    .panel{padding:18px;display:flex;flex-direction:column;gap:16px}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .sep{height:1px;background:linear-gradient(90deg,transparent,var(--border-soft),transparent)}
+
+    /* ── BUTTONS ─────────────────────────────────────────── */
+    button.btn{
+      all:unset;cursor:pointer;
+      display:inline-flex;align-items:center;justify-content:center;gap:7px;
+      height:40px;padding:0 13px;
+      font-family:var(--font-sans);font-size:13px;font-weight:600;
+      border:1px solid transparent;
+      transition:.18s;position:relative;overflow:hidden;
+    }
+    button.btn::after{
+      content:'';position:absolute;inset:0;
+      background:radial-gradient(circle at var(--rx,50%) var(--ry,50%),rgba(255,255,255,.18),transparent 65%);
+      opacity:0;transition:opacity .35s;
+    }
+    button.btn:not(:disabled):hover::after{opacity:1}
+    button.btn:not(:disabled):active{transform:scale(.96)}
+    button.btn:disabled{opacity:.38;cursor:not-allowed}
+    button.btn:not(:disabled):hover{filter:brightness(1.12)}
+    button.btn svg{width:15px;height:15px;stroke-width:2.2}
+
+    .btn-primary{background:var(--cyan);color:#07090d}
+    .btn-primary:not(:disabled):hover{box-shadow:0 0 18px rgba(56,217,255,.4)}
+    .btn-secondary{background:var(--purple);color:#07090d}
+    .btn-secondary:not(:disabled):hover{box-shadow:0 0 18px rgba(192,132,252,.4)}
+    .btn-danger{background:transparent;border-color:rgba(239,68,68,.38);color:#ffc0c0}
+    .btn-danger:not(:disabled):hover{background:rgba(239,68,68,.1);box-shadow:0 0 14px rgba(239,68,68,.2)}
+    .btn-fwd{background:rgba(56,217,255,.12);color:var(--cyan);border-color:rgba(56,217,255,.32)}
+    .btn-fwd:not(:disabled):hover{box-shadow:0 0 14px rgba(56,217,255,.25)}
+    .btn-bwd{background:rgba(192,132,252,.12);color:var(--purple);border-color:rgba(192,132,252,.32)}
+    .btn-bwd:not(:disabled):hover{box-shadow:0 0 14px rgba(192,132,252,.25)}
+    .btn-ghost{background:transparent;color:var(--muted-2);height:34px}
+    .btn-ghost.danger{color:var(--red)}
+
+    .rand-btn{
+      all:unset;cursor:pointer;font-size:10px;font-family:var(--font-mono);
+      color:var(--muted);display:inline-flex;align-items:center;gap:4px;
+      transition:color .2s;
+    }
+    .rand-btn:hover{color:var(--cyan)}
+    .rand-btn svg{transition:transform .35s}
+    .rand-btn:hover svg{transform:rotate(180deg)}
+
+    /* ── LOG ─────────────────────────────────────────────── */
+    .log-card{display:flex;flex-direction:column}
+    .log-scroll{
+      height:250px;overflow-y:auto;
+      scrollbar-color:rgba(56,217,255,.18) transparent;
+    }
+    .log-scroll::-webkit-scrollbar{width:3px}
+    .log-scroll::-webkit-scrollbar-thumb{background:rgba(56,217,255,.22);border-radius:2px}
+    .log-list{padding:10px 18px;display:flex;flex-direction:column;gap:3px;font-family:var(--font-mono);font-size:11px}
+    .log-list .item{
+      color:rgba(139,148,168,.65);padding:3px 0;
+      border-bottom:1px solid rgba(255,255,255,.02);
+      animation:logIn .3s ease both;
+    }
+    @keyframes logIn{from{transform:translateX(-6px);opacity:0}}
+    .log-list .item.first{color:var(--fg)}
+    .log-list .item .arrow{color:var(--cyan);margin-right:7px}
+    .log-list .item.first .arrow{color:var(--green)}
+
+    /* ── ABOUT ───────────────────────────────────────────── */
+    .about-inner{padding:18px}
+    .about-inner p{font-size:12px;color:var(--muted-2);line-height:1.7}
+    .cy{color:var(--cyan);font-weight:600}
+    .pu{color:var(--purple);font-weight:600}
+    .about-note{
+      font-size:11px;color:var(--muted);margin-top:12px;padding:10px 12px;
+      border:1px solid var(--border-soft);background:rgba(255,255,255,.01);line-height:1.6;
+    }
+
+    /* ── TOAST ───────────────────────────────────────────── */
+    .toast-stack{position:fixed;bottom:22px;right:22px;z-index:999;display:flex;flex-direction:column;gap:7px}
+    .toast{
+      min-width:270px;max-width:360px;padding:11px 15px;
+      background:rgba(15,19,25,.96);border:1px solid var(--border);
+      border-left:3px solid var(--yellow);color:var(--fg);font-size:12px;
+      box-shadow:0 14px 36px rgba(0,0,0,.65);backdrop-filter:blur(14px);
+      animation:toastIn .3s cubic-bezier(.2,.8,.2,1);
+    }
+    .toast.error{border-left-color:var(--red)}
+    .toast.success{border-left-color:var(--green)}
+    .toast .ttl{font-weight:700;margin-bottom:2px}
+    .toast .dsc{color:var(--muted-2);font-size:11px}
+    .toast.leaving{animation:toastOut .22s ease forwards}
+    @keyframes toastIn {from{transform:translateX(44px) scale(.94);opacity:0}}
+    @keyframes toastOut{to  {transform:translateX(44px) scale(.94);opacity:0}}
+
+    .icon{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+      </div>
+      <div>
+        <h1>
+          <span class="h1-grad">Doubly Linked List</span>
+          <span class="h1-dim"> · Visualizer</span>
+        </h1>
+        <div class="brand-sub">
+          <span class="brand-tag">DSA Project · Semester 2 · CSE</span>
+          <span class="brand-dot"></span>
+          <span class="brand-credits">Made by Neikunj Singh and Raunak Negi</span>
+        </div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="autoToggle" class="pill toggle on">
+        <svg class="icon spin" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <span id="autoLabel">auto-rotate on</span>
+      </div>
+      <div class="pill" id="sizePill">size: <strong id="sizeVal" style="color:var(--fg);margin-left:4px">0</strong></div>
+      <div class="pill" id="busyPill"><span class="dot"></span><span id="busyLabel">ready</span></div>
+    </div>
+  </header>
+
+  <div class="stack">
+    <!-- CANVAS CARD -->
+    <section class="card">
+      <div class="card-head">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="traffic"><span class="tr"></span><span class="ty"></span><span class="tg"></span></div>
+          <span class="lbl">list canvas</span>
+          <span class="pill" style="height:22px;padding:0 8px;font-size:9px"><span id="nodeCountTxt">0 nodes</span></span>
+        </div>
+        <div class="legend">
+          <span><span class="swatch" style="background:linear-gradient(90deg,var(--cyan),rgba(56,217,255,.25))"></span>next</span>
+          <span><span class="swatch" style="background:linear-gradient(90deg,var(--purple),rgba(192,132,252,.25))"></span>prev</span>
+          <span><span class="swatch" style="background:linear-gradient(90deg,var(--green),rgba(74,222,128,.25))"></span>active</span>
+        </div>
+      </div>
+      <div class="stat-bar"><div class="stat-bar-fill" id="statFill"></div></div>
+      <div class="canvas-wrap">
+        <div id="canvasScroll" class="canvas-scroll">
+          <div id="canvasRow" class="canvas-row"></div>
+        </div>
+        <div id="fadeL" class="fade-l hidden"></div>
+        <div id="fadeR" class="fade-r hidden"></div>
+      </div>
+    </section>
+
+    <!-- BOTTOM ROW -->
+    <div class="grid3">
+      <!-- CONTROLS -->
+      <section class="card">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="traffic"><span class="tr"></span><span class="ty"></span><span class="tg"></span></div>
+            <span class="lbl">controls</span>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="field">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <span class="sec-lbl">data</span>
+              <button class="rand-btn" id="randomBtn" type="button">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M12 2l1.5 4.5L18 8l-4.5 1.5L12 14l-1.5-4.5L6 8l4.5-1.5L12 2z"/></svg>
+                random
+              </button>
+            </div>
+            <input id="dataInput" class="inp" placeholder="e.g. 42 or hello" maxlength="8"/>
+          </div>
+          <div class="field">
+            <span class="sec-lbl">index (for indexed ops)</span>
+            <input id="indexInput" class="inp" placeholder="0" inputmode="numeric"/>
+          </div>
+          <div class="sep"></div>
+          <div class="field">
+            <span class="sec-lbl">insert</span>
+            <div class="row2">
+              <button class="btn btn-primary" id="insertHead">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="12" x2="6" y2="12"/></svg>Head
+              </button>
+              <button class="btn btn-primary" id="insertTail">Tail
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+              </button>
+            </div>
+            <button class="btn btn-secondary" id="insertIdx" style="margin-top:7px">
+              <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Insert at index
+            </button>
+          </div>
+          <div class="field">
+            <span class="sec-lbl">delete</span>
+            <div class="row2">
+              <button class="btn btn-danger" id="deleteHead">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><line x1="18" y1="12" x2="6" y2="12"/></svg>Head
+              </button>
+              <button class="btn btn-danger" id="deleteTail">Tail
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+              </button>
+            </div>
+            <button class="btn btn-danger" id="deleteIdx" style="margin-top:7px">
+              <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg>Delete at index
+            </button>
+          </div>
+          <div class="field">
+            <span class="sec-lbl">traverse</span>
+            <div class="row2">
+              <button class="btn btn-fwd" id="travFwd">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>Forward
+              </button>
+              <button class="btn btn-bwd" id="travBwd">
+                <svg class="icon" viewBox="0 0 24 24"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>Backward
+              </button>
+            </div>
+          </div>
+          <div class="sep"></div>
+          <div class="row2">
+            <button class="btn btn-ghost" id="resetBtn">
+              <svg class="icon" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>Reset
+            </button>
+            <button class="btn btn-ghost danger" id="clearBtn">
+              <svg class="icon" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-2 14H7L5 6"/></svg>Clear
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LOG -->
+      <section class="card log-card">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="traffic"><span class="tr"></span><span class="ty"></span><span class="tg"></span></div>
+            <span class="lbl">operation log</span>
+          </div>
+          <span class="pill" style="height:22px;padding:0 8px;font-size:9px"><span id="logCount">0</span> entries</span>
+        </div>
+        <div class="log-scroll" id="logScroll">
+          <div class="log-list" id="logList"></div>
+        </div>
+      </section>
+
+      <!-- ABOUT -->
+      <section class="card">
+        <div class="card-head">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="traffic"><span class="tr"></span><span class="ty"></span><span class="tg"></span></div>
+            <span class="lbl">about</span>
+          </div>
+        </div>
+        <div class="about-inner">
+          <p>A doubly linked list keeps a <span class="cy">next</span> and a <span class="pu">prev</span> pointer in every node, so you can walk it in either direction. Insertions and deletions only re-link immediate neighbours without shifting.</p>
+          <p class="about-note">Visuals will be updated soon =D <br> <br> Made under the guidance of Professor Kunwar Siddharth Sir. <br> <br> Programming and Design by Neikunj Singh. <br> Concept, Ideation and Documentation by Raunak Negi.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toastStack" class="toast-stack"></div>
+
+<script>
+/* =============================================================
+   DOUBLY LINKED LIST VISUALIZER  —  vanilla JS, zero deps
+   ============================================================= */
+
+/* ── BACKGROUND CANVAS ──────────────────────────────────────── */
+(() => {
+  const cv = document.getElementById('bg-canvas');
+  const cx = cv.getContext('2d');
+  let W, H;
+  const COLORS = [
+    [56,217,255],[192,132,252],[74,222,128]
+  ];
+  let pts = [], beams = [];
+  const NP = 70, NB = 4;
+
+  function resize() {
+    W = cv.width = window.innerWidth;
+    H = cv.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for (let i = 0; i < NP; i++) {
+    const c = COLORS[i % COLORS.length];
+    pts.push({
+      x: Math.random()*W, y: Math.random()*H,
+      vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.3,
+      r: Math.random()*1.4+.4,
+      a: Math.random()*.7+.15,
+      c, phase: Math.random()*Math.PI*2,
+    });
+  }
+  for (let i = 0; i < NB; i++) {
+    beams.push({
+      x: Math.random()*W, y: Math.random()*H,
+      vx:(Math.random()-.5)*.15, vy:(Math.random()-.5)*.15,
+      w: Math.random()*1.5+.5, len: Math.random()*120+60,
+      angle: Math.random()*Math.PI*2,
+      c: COLORS[i % COLORS.length],
+      a: Math.random()*.04+.015,
+    });
+  }
+
+  function draw(t) {
+    cx.clearRect(0, 0, W, H);
+    const T = t / 1000;
+
+    // Grid
+    cx.strokeStyle = 'rgba(20,28,42,.7)';
+    cx.lineWidth = .5;
+    const GS = 44;
+    for (let x = 0; x < W; x += GS) { cx.beginPath(); cx.moveTo(x,0); cx.lineTo(x,H); cx.stroke(); }
+    for (let y = 0; y < H; y += GS) { cx.beginPath(); cx.moveTo(0,y); cx.lineTo(W,y); cx.stroke(); }
+
+    // Ambient orbs
+    const orbs = [
+      {x:W*.15,y:H*.2,r:500,c:[56,217,255],a:.04},
+      {x:W*.85,y:H*.75,r:400,c:[192,132,252],a:.04},
+      {x:W*.5,y:H*.5,r:300,c:[74,222,128],a:.02},
+    ];
+    for (const o of orbs) {
+      const g = cx.createRadialGradient(o.x,o.y,0,o.x,o.y,o.r*(1+.05*Math.sin(T*.4)));
+      g.addColorStop(0, `rgba(${o.c},${o.a})`);
+      g.addColorStop(1, 'transparent');
+      cx.fillStyle = g;
+      cx.fillRect(0,0,W,H);
+    }
+
+    // Laser beams
+    for (const b of beams) {
+      b.x += b.vx; b.y += b.vy; b.angle += .003;
+      if (b.x<0||b.x>W) b.vx*=-1;
+      if (b.y<0||b.y>H) b.vy*=-1;
+      const dx = Math.cos(b.angle)*b.len, dy = Math.sin(b.angle)*b.len;
+      const g = cx.createLinearGradient(b.x,b.y,b.x+dx,b.y+dy);
+      g.addColorStop(0,'transparent');
+      g.addColorStop(.5,`rgba(${b.c},${b.a})`);
+      g.addColorStop(1,'transparent');
+      cx.strokeStyle = g;
+      cx.lineWidth = b.w;
+      cx.beginPath();cx.moveTo(b.x,b.y);cx.lineTo(b.x+dx,b.y+dy);cx.stroke();
+    }
+
+    // Particles + connections
+    for (const p of pts) {
+      p.x += p.vx; p.y += p.vy;
+      if (p.x<0) p.x=W; if (p.x>W) p.x=0;
+      if (p.y<0) p.y=H; if (p.y>H) p.y=0;
+      const alpha = (.2+.35*Math.sin(T*.9+p.phase))*p.a;
+      cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(${p.c},${alpha})`;cx.fill();
+    }
+    for (let i=0;i<pts.length;i++) {
+      for (let j=i+1;j<pts.length;j++) {
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if (d<110) {
+          cx.beginPath();cx.moveTo(pts[i].x,pts[i].y);cx.lineTo(pts[j].x,pts[j].y);
+          cx.strokeStyle=`rgba(56,217,255,${.055*(1-d/110)})`;
+          cx.lineWidth=.4;cx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
+
+/* ── BUTTON RIPPLE ──────────────────────────────────────────── */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button.btn');
+  if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect();
+  b.style.setProperty('--rx', ((e.clientX-r.left)/r.width*100)+'%');
+  b.style.setProperty('--ry', ((e.clientY-r.top)/r.height*100)+'%');
+});
+
+/* ── 3D NODE TILT ENGINE ────────────────────────────────────── */
+/*
+  Per-node center-relative tracking:
+  Every frame we read the node's own bounding rect, compute the mouse
+  offset from ITS center (in -1..1 range), and tilt to face the cursor.
+  No global viewport normalization — each node reacts to where the mouse
+  is relative to itself specifically.
+*/
+const tiltState = new Map();
+let mouseX = -9999, mouseY = -9999; // raw client coords; -9999 = off-screen
+
+window.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+window.addEventListener('mouseleave', () => { mouseX = -9999; mouseY = -9999; });
+
+function getTilt(id) {
+  if (!tiltState.has(id)) {
+    tiltState.set(id, {
+      rx: 14, ry: 0,          // current
+      txRx: 14, txRy: 0,      // target
+      hovered: false,
+      wobblePhase: Math.random() * Math.PI * 2,
+    });
+  }
+  return tiltState.get(id);
+}
+
+(function tiltLoop(t) {
+  const T = t / 1000;
+
+  document.querySelectorAll('.node-scene').forEach(scene => {
+    const id = scene.dataset.id;
+    if (!id) return;
+    const s = getTilt(id);
+
+    if (s.hovered) {
+      // Hover: strong face-the-cursor tilt from node center
+      const rect = scene.getBoundingClientRect();
+      const cx = rect.left + rect.width  / 2;
+      const cy = rect.top  + rect.height / 2;
+      // offset: -1 = far left/top, +1 = far right/bottom (clamped to ±2 node-widths)
+      const maxDist = Math.max(rect.width, rect.height) * 2;
+      const ox = Math.max(-1, Math.min(1, (mouseX - cx) / maxDist));
+      const oy = Math.max(-1, Math.min(1, (mouseY - cy) / maxDist));
+      // rotateY: positive ox → tilt right face toward viewer (+Y)
+      // rotateX: positive oy → tilt bottom face toward viewer (-X)
+      s.txRy =  ox * 30;
+      s.txRx = -oy * 20;
+    } else {
+      // Idle: gentle face-cursor from a distance + slow wobble
+      const rect = scene.getBoundingClientRect();
+      const cx = rect.left + rect.width  / 2;
+      const cy = rect.top  + rect.height / 2;
+      const maxDist = 900; // large radius — subtle global tracking
+      const ox = (mouseX - cx) / maxDist;
+      const oy = (mouseY - cy) / maxDist;
+      const wobX = Math.sin(T * 0.38 + s.wobblePhase) * 1.2;
+      const wobY = Math.cos(T * 0.28 + s.wobblePhase) * 0.9;
+      s.txRy =  ox * 18 + wobY;
+      s.txRx = -oy * 12 + 10 + wobX; // +10 keeps slight downward look at rest
+    }
+
+    const sp = s.hovered ? 0.16 : 0.05;
+    s.rx += (s.txRx - s.rx) * sp;
+    s.ry += (s.txRy - s.ry) * sp;
+
+    scene.style.transform = `rotateX(${s.rx.toFixed(2)}deg) rotateY(${s.ry.toFixed(2)}deg)`;
+  });
+
+  requestAnimationFrame(tiltLoop);
+})(0);
+
+/* ── MAIN APP ───────────────────────────────────────────────── */
+(() => {
+  // ── STATE ──
+  function nid(){return 'n'+Math.random().toString(36).slice(2,9)}
+  let list = [
+    {id:nid(),value:'NODE'},{id:nid(),value:'LIST'},
+    {id:nid(),value:'DATA'},{id:nid(),value:'HEAP'},{id:nid(),value:'CODE'},
+  ];
+  let busy=false, autoRotate=true, autoTimer=null;
+  let log=['Initialized list with 5 nodes.',"Auto-rotation is ON. Click any node's data to edit."];
+
+  const RANDOM=['CAT','DOG','SUN','FOX','MOON','SKY','RED','42','GO','HUB','7','PI','ZEN','OWL','TEA'];
+  const $=s=>document.querySelector(s);
+
+  const canvasRow=$('#canvasRow'), canvasScroll=$('#canvasScroll');
+  const fadeL=$('#fadeL'), fadeR=$('#fadeR');
+  const sizeVal=$('#sizeVal'), nodeCountTxt=$('#nodeCountTxt');
+  const busyPill=$('#busyPill'), busyLabel=$('#busyLabel');
+  const dataInput=$('#dataInput'), indexInput=$('#indexInput');
+  const logList=$('#logList'), logCount=$('#logCount'), logScroll=$('#logScroll');
+  const autoToggle=$('#autoToggle'), autoLabel=$('#autoLabel');
+  const statFill=$('#statFill');
+
+  function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+
+  // ── TOAST ──
+  function toast({title,desc='',kind=''}){
+    const stack=$('#toastStack');
+    const el=document.createElement('div');
+    el.className='toast '+kind;
+    el.innerHTML=`<div class="ttl">${esc(title)}</div>${desc?`<div class="dsc">${esc(desc)}</div>`:''}`;
+    stack.appendChild(el);
+    setTimeout(()=>{el.classList.add('leaving');setTimeout(()=>el.remove(),220)},2400);
+  }
+
+  // ── LOG ──
+  function addLog(line){log.unshift(line);if(log.length>60)log.pop();renderLog()}
+  function renderLog(){
+    logCount.textContent=log.length;
+    logList.innerHTML=log.map((l,i)=>`<div class="item${i===0?' first':''}" ><span class="arrow">›</span>${esc(l)}</div>`).join('');
+    logScroll.scrollTop=0;
+  }
+
+  // ── BUSY ──
+  function setBusy(b){
+    busy=b;
+    busyPill.classList.toggle('busy',b);
+    busyLabel.textContent=b?'animating':'ready';
+    document.querySelectorAll('button.btn').forEach(bt=>bt.disabled=b);
+  }
+  function ensureIdle(){if(busy){toast({title:'Hold up',desc:'An animation is in progress.'});return false}return true}
+
+  // ── ICONS ──
+  const ICON_L='<svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>';
+  const ICON_R='<svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>';
+  const ICON_P='<svg class="pencil" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+
+  // ── BUILD NODE ──
+  function buildNodeEl(node, i, total) {
+    const isHead = i === 0;
+    const isTail = i === total - 1;
+
+    const wrap = document.createElement('div');
+    wrap.className='node-wrap';
+    wrap.dataset.id=node.id;
+
+    getTilt(node.id);
+
+    const scene=document.createElement('div');
+    scene.className='node-scene';
+    scene.dataset.id=node.id;
+    scene.style.transform='rotateX(18deg) rotateY(-12deg)';
+
+    wrap.addEventListener('mouseenter',()=>{ getTilt(node.id).hovered=true; });
+    wrap.addEventListener('mouseleave',()=>{ getTilt(node.id).hovered=false; });
+
+    // Badges
+    if(isHead) scene.innerHTML+=`<div class="badge head">HEAD</div>`;
+    if(isTail&&!isHead) scene.innerHTML+=`<div class="badge tail">TAIL</div>`;
+    scene.innerHTML+=`<div class="badge idx">INDEX ${i}</div>`;
+
+    // Prev chamber: NULL chip if HEAD, else arrow icon
+    const prevContent = isHead
+      ? `<div class="null-chip"><div class="null-val">NULL</div></div><div class="lbl">head<br>prev</div>`
+      : `<svg class="arrow-icon" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg><div class="lbl">prev</div>`;
+
+    // Next chamber: NULL chip if TAIL, else arrow icon
+    const nextContent = isTail
+      ? `<div class="null-chip"><div class="null-val">NULL</div></div><div class="lbl">tail<br>next</div>`
+      : `<svg class="arrow-icon" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg><div class="lbl">next</div>`;
+
+    const box=document.createElement('div');
+    box.className='node-box';
+    box.dataset.id=node.id;
+
+    box.innerHTML=`
+      <div class="face face-front">
+        <div class="chamber ch-prev">${prevContent}</div>
+        <div class="chamber ch-data" tabindex="0">
+          <div class="val">${esc(node.value)}</div>
+          ${ICON_P}
+          <div class="lbl">data</div>
+        </div>
+        <div class="chamber ch-next">${nextContent}</div>
+      </div>
+      <div class="face face-back"><div class="face-back-inner">${esc(node.value)}</div></div>
+      <div class="face face-top"></div>
+      <div class="face face-bottom"></div>
+      <div class="face face-left"><span class="face-left-lbl">prev</span></div>
+      <div class="face face-right"><span class="face-right-lbl">next</span></div>
+    `;
+
+    const dataCell=box.querySelector('.ch-data');
+    dataCell.addEventListener('click',()=>beginEdit(node.id, dataCell));
+
+    scene.appendChild(box);
+    wrap.appendChild(scene);
+    return wrap;
+  }
+
+  function buildEdge(){
+    const e=document.createElement('div');
+    e.className='edge';
+    e.innerHTML=`
+      <svg viewBox="0 0 96 80" preserveAspectRatio="none">
+        <defs>
+          <marker id="mf" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <polygon points="0 0,6 3,0 6" fill="var(--cyan)"/>
+          </marker>
+          <marker id="mb" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <polygon points="0 0,6 3,0 6" fill="var(--purple)"/>
+          </marker>
+        </defs>
+        <path class="fwd" d="M2,28 C32,8 64,8 94,28" marker-end="url(#mf)"/>
+        <path class="bwd" d="M94,52 C64,72 32,72 2,52" marker-end="url(#mb)"/>
+      </svg>
+      <div class="epulse fp"></div>
+      <div class="epulse bp"></div>
+    `;
+    return e;
+  }
+
+  function buildNullCap(side){
+    const c=document.createElement('div');
+    return c;
+  }
+  function buildNullEdge(){
+    const e=document.createElement('div');e.className='';return e;
+  }
+
+  function renderEmpty(){
+    canvasRow.innerHTML='';
+    const e=document.createElement('div');
+    e.className='empty';
+    e.innerHTML=`<div class="empty-ring">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(139,148,168,.35)" stroke-width="1.5">
+        <rect x="3" y="8" width="18" height="8" rx="1"/><line x1="7" y1="12" x2="17" y2="12" stroke-dasharray="2 2"/>
+      </svg></div>
+      <div>list is empty</div><div class="nullpair">HEAD = NULL · TAIL = NULL</div>`;
+    canvasRow.appendChild(e);
+  }
+
+  // ── RENDER ──
+  function render({flip=true}={}){
+    sizeVal.textContent=list.length;
+    nodeCountTxt.textContent=list.length+(list.length===1?' node':' nodes');
+    if(statFill) statFill.style.width=Math.min(100,list.length/12*100)+'%';
+
+    const oldRects=new Map();
+    if(flip) canvasRow.querySelectorAll('.node-wrap').forEach(w=>oldRects.set(w.dataset.id,w.getBoundingClientRect()));
+
+    if(list.length===0){renderEmpty();updateFades();return}
+
+    const frag=document.createDocumentFragment();
+    frag.appendChild(buildNullCap('left'));
+    frag.appendChild(buildNullEdge());
+    list.forEach((node,i)=>{
+      frag.appendChild(buildNodeEl(node,i,list.length));
+      if(i<list.length-1) frag.appendChild(buildEdge());
+    });
+    frag.appendChild(buildNullEdge());
+    frag.appendChild(buildNullCap('right'));
+
+    canvasRow.innerHTML='';
+    canvasRow.appendChild(frag);
+
+    if(flip){
+      canvasRow.querySelectorAll('.node-wrap').forEach(w=>{
+        const id=w.dataset.id;
+        const oldR=oldRects.get(id);
+        const box=w.querySelector('.node-box');
+        if(!oldR){
+          // New node — play enter on box
+          if(box){box.classList.add('entering');box.addEventListener('animationend',()=>box.classList.remove('entering'),{once:true})}
+          return;
+        }
+        // FLIP translate on wrap
+        const newR=w.getBoundingClientRect();
+        const dx=oldR.left-newR.left;
+        if(Math.abs(dx)>0.5){
+          w.style.transition='none';
+          w.style.transform=`translateX(${dx}px)`;
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            w.style.transition='transform .82s cubic-bezier(.2,.8,.2,1)';
+            w.style.transform='';
+          }));
+        }
+      });
+    } else {
+      // First paint — stagger enter
+      canvasRow.querySelectorAll('.node-box').forEach((box,i)=>{
+        setTimeout(()=>{
+          box.classList.add('entering');
+          box.addEventListener('animationend',()=>box.classList.remove('entering'),{once:true});
+        },i*60);
+      });
+    }
+
+    updateFades();
+  }
+
+  function updateFades(){
+    const max=canvasScroll.scrollWidth-canvasScroll.clientWidth;
+    if(max<=2){fadeL.classList.add('hidden');fadeR.classList.add('hidden');return}
+    const x=canvasScroll.scrollLeft;
+    fadeL.classList.toggle('hidden',x<=2);
+    fadeR.classList.toggle('hidden',x>=max-2);
+  }
+  canvasScroll.addEventListener('scroll',updateFades);
+  window.addEventListener('resize',updateFades);
+
+  function nodeDomById(id){return canvasRow.querySelector(`.node-scene[data-id="${id}"]`)}
+
+  function highlight(id,kind,ms=600){
+    const el=nodeDomById(id);
+    if(!el) return Promise.resolve();
+    const cls=kind==='danger'?'glow-danger':kind==='warn'?'glow-warn':'glow-accent';
+    el.classList.add(cls);
+    return wait(ms).then(()=>el.classList.remove(cls));
+  }
+  function highlightEdge(i,dir,ms=500){
+    const edges=canvasRow.querySelectorAll('.edge');
+    const e=edges[i]; if(!e) return Promise.resolve();
+    e.classList.add(dir==='fwd'?'hl-fwd':'hl-bwd');
+    return wait(ms).then(()=>e.classList.remove(dir==='fwd'?'hl-fwd':'hl-bwd'));
+  }
+
+  function scrollIntoNode(id){
+    const w=canvasRow.querySelector(`.node-wrap[data-id="${id}"]`); if(!w) return;
+    const r=w.getBoundingClientRect(), cr=canvasScroll.getBoundingClientRect();
+    if(r.left<cr.left+40||r.right>cr.right-40)
+      w.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+  }
+
+  // ── EDIT ──
+  function beginEdit(id, cell){
+    if(cell.querySelector('input')) return;
+    const node=list.find(n=>n.id===id); if(!node) return;
+    const old=node.value;
+    cell.innerHTML=`<input maxlength="6" value="${esc(old)}"/><div class="lbl">data</div>`;
+    const inp=cell.querySelector('input');inp.focus();inp.select();
+    const commit=()=>{
+      const v=inp.value.trim().slice(0,6);
+      if(v&&v!==old){node.value=v;addLog(`Edited node → "${v}".`)}
+      cell.innerHTML=`<div class="val">${esc(node.value)}</div>${ICON_P}<div class="lbl">data</div>`;
+    };
+    inp.addEventListener('blur',commit);
+    inp.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();inp.blur()}
+      else if(e.key==='Escape'){inp.removeEventListener('blur',commit);cell.innerHTML=`<div class="val">${esc(node.value)}</div>${ICON_P}<div class="lbl">data</div>`}
+    });
+  }
+
+  // ── OPS ──
+  function getValue(){const v=dataInput.value.trim().slice(0,8);if(!v){toast({title:'Missing value',desc:'Enter data first.'});return null}return v}
+  function getIndex({allowEnd=false}={}){
+    const raw=indexInput.value.trim();if(raw===''){toast({title:'Missing index'});return null}
+    const n=Number(raw),max=allowEnd?list.length:list.length-1;
+    if(!Number.isInteger(n)||n<0||n>max){toast({title:'Invalid index',desc:`Must be 0 .. ${max}.`,kind:'error'});return null}
+    return n;
+  }
+
+  async function insertAtHead(){
+    if(!ensureIdle()) return;
+    const v=getValue();if(!v) return;
+    setBusy(true);
+    const ohId=list[0]?.id??null;
+    if(ohId){addLog('Updating old head → new node will become HEAD.');await highlight(ohId,'warn',350)}
+    list=[{id:nid(),value:v},...list];render();
+    scrollIntoNode(list[0].id);await wait(550);
+    addLog(`Inserted "${v}" at HEAD.`);dataInput.value='';setBusy(false);
+  }
+
+  async function insertAtTail(){
+    if(!ensureIdle()) return;
+    const v=getValue();if(!v) return;
+    setBusy(true);
+    const otId=list[list.length-1]?.id??null;
+    if(otId){addLog('Updating old tail.next → new node.');await highlight(otId,'warn',350)}
+    list=[...list,{id:nid(),value:v}];render();
+    scrollIntoNode(list[list.length-1].id);await wait(550);
+    addLog(`Inserted "${v}" at TAIL.`);dataInput.value='';setBusy(false);
+  }
+
+  async function insertAtIndex(){
+    if(!ensureIdle()) return;
+    const v=getValue();if(!v) return;
+    const idx=getIndex({allowEnd:true});if(idx===null) return;
+    setBusy(true);
+    if(idx===0){setBusy(false);return insertAtHead()}
+    if(idx===list.length){setBusy(false);return insertAtTail()}
+    addLog(`Inserting at index ${idx} — re-linking neighbours.`);
+    await Promise.all([highlight(list[idx-1].id,'warn',350),highlight(list[idx].id,'warn',350)]);
+    const nn={id:nid(),value:v};
+    list=[...list.slice(0,idx),nn,...list.slice(idx)];render();
+    scrollIntoNode(nn.id);await wait(550);
+    addLog(`Inserted "${v}" at index ${idx}.`);dataInput.value='';setBusy(false);
+  }
+
+  async function deleteHead(){
+    if(!ensureIdle()) return;
+    if(!list.length) return toast({title:'Empty list',desc:'Nothing to delete.',kind:'error'});
+    setBusy(true);
+    await highlight(list[0].id,'danger',400);
+    const v=list[0].value;list=list.slice(1);render();
+    await wait(450);addLog(`Deleted HEAD ("${v}"). New head's prev → NULL.`);setBusy(false);
+  }
+
+  async function deleteTail(){
+    if(!ensureIdle()) return;
+    if(!list.length) return toast({title:'Empty list',desc:'Nothing to delete.',kind:'error'});
+    setBusy(true);
+    const id=list[list.length-1].id,v=list[list.length-1].value;
+    await highlight(id,'danger',400);list=list.slice(0,-1);render();
+    await wait(450);addLog(`Deleted TAIL ("${v}"). New tail.next → NULL.`);setBusy(false);
+  }
+
+  async function deleteAtIndex(){
+    if(!ensureIdle()) return;
+    if(!list.length) return toast({title:'Empty list',desc:'Nothing to delete.',kind:'error'});
+    const idx=getIndex();if(idx===null) return;
+    setBusy(true);
+    const tgt=list[idx];await highlight(tgt.id,'danger',400);
+    list=[...list.slice(0,idx),...list.slice(idx+1)];render();
+    await wait(450);addLog(`Deleted index ${idx} ("${tgt.value}").`);setBusy(false);
+  }
+
+  async function traverse(dir){
+    if(!ensureIdle()) return;
+    if(!list.length) return toast({title:'Empty list',kind:'error'});
+    setBusy(true);
+    const order=dir==='fwd'?list:[...list].reverse();
+    addLog(`Traversing ${dir==='fwd'?'HEAD → TAIL':'TAIL → HEAD'}.`);
+    for(let i=0;i<order.length;i++){
+      const n=order[i];scrollIntoNode(n.id);
+      await highlight(n.id,'accent',320);
+      if(i<order.length-1) await highlightEdge(dir==='fwd'?i:list.length-2-i,dir,240);
+    }
+    addLog('Traversal complete.');setBusy(false);
+  }
+
+  function reset(){
+    if(!ensureIdle()) return;
+    list=[
+      {id:nid(),value:'NODE'},{id:nid(),value:'LIST'},{id:nid(),value:'DATA'},
+      {id:nid(),value:'HEAP'},{id:nid(),value:'CODE'},
+    ];
+    render({flip:false});addLog('Reset list to default 5 nodes.');
+  }
+  function clearAll(){if(!ensureIdle()) return;list=[];render();addLog('Cleared all nodes.')}
+  function insertRandom(){dataInput.value=RANDOM[Math.floor(Math.random()*RANDOM.length)]}
+
+  // ── AUTO ROTATE ──
+  function scheduleRotate(){
+    clearTimeout(autoTimer);
+    if(!autoRotate||busy||list.length<2) return;
+    autoTimer=setTimeout(async()=>{
+      if(!autoRotate||busy||list.length<2) return;
+      list=[...list.slice(1),list[0]];render();scheduleRotate();
+    },4200);
+  }
+  function setAuto(on){
+    autoRotate=on;
+    autoToggle.classList.toggle('on',on);
+    autoLabel.textContent='auto-rotate '+(on?'on':'off');
+    autoToggle.querySelector('svg').classList.toggle('spin',on);
+    if(on) scheduleRotate();else clearTimeout(autoTimer);
+  }
+  autoToggle.addEventListener('click',()=>setAuto(!autoRotate));
+
+  // Patch setBusy/render to hook auto-rotate + placeholder
+  const _sb=setBusy;
+  setBusy=b=>{_sb(b);if(!b)scheduleRotate()};
+  let _render=render;
+  render=opts=>{_render(opts);scheduleRotate();indexInput.placeholder=list.length===0?'0':'0 .. '+(list.length-1)};
+
+  // ── WIRE ──
+  $('#insertHead').addEventListener('click',insertAtHead);
+  $('#insertTail').addEventListener('click',insertAtTail);
+  $('#insertIdx').addEventListener('click',insertAtIndex);
+  $('#deleteHead').addEventListener('click',deleteHead);
+  $('#deleteTail').addEventListener('click',deleteTail);
+  $('#deleteIdx').addEventListener('click',deleteAtIndex);
+  $('#travFwd').addEventListener('click',()=>traverse('fwd'));
+  $('#travBwd').addEventListener('click',()=>traverse('bwd'));
+  $('#resetBtn').addEventListener('click',reset);
+  $('#clearBtn').addEventListener('click',clearAll);
+  $('#randomBtn').addEventListener('click',insertRandom);
+  dataInput.addEventListener('keydown',e=>{if(e.key==='Enter') insertAtTail()});
+
+  // ── BOOT ──
+  render({flip:false});renderLog();setAuto(true);
+})();
+</script>
+</body>
+</html>
